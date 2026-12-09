@@ -1,0 +1,800 @@
+{
+"items": [
+{
+"id": "photos/archive-engine-house",
+"src": "lib/photos/archive-engine-house.jpg",
+"thumb": "lib/photos/archive-engine-house-t.jpg",
+"name": "Archive engine house",
+"w": 1264,
+"h": 848,
+"cat": "photos"
+},
+{
+"id": "photos/coffee-conversation",
+"src": "lib/photos/coffee-conversation.jpg",
+"thumb": "lib/photos/coffee-conversation-t.jpg",
+"name": "Coffee conversation",
+"w": 800,
+"h": 533,
+"cat": "photos"
+},
+{
+"id": "photos/control-room-day",
+"src": "lib/photos/control-room-day.jpg",
+"thumb": "lib/photos/control-room-day-t.jpg",
+"name": "Control room day",
+"w": 1200,
+"h": 896,
+"cat": "photos"
+},
+{
+"id": "photos/control-room-night",
+"src": "lib/photos/control-room-night.jpg",
+"thumb": "lib/photos/control-room-night-t.jpg",
+"name": "Control room night",
+"w": 1264,
+"h": 848,
+"cat": "photos"
+},
+{
+"id": "photos/dashboard-review",
+"src": "lib/photos/dashboard-review.jpg",
+"thumb": "lib/photos/dashboard-review-t.jpg",
+"name": "Dashboard review",
+"w": 1200,
+"h": 800,
+"cat": "photos"
+},
+{
+"id": "photos/floor-briefing",
+"src": "lib/photos/floor-briefing.jpg",
+"thumb": "lib/photos/floor-briefing-t.jpg",
+"name": "Floor briefing",
+"w": 1200,
+"h": 800,
+"cat": "photos"
+},
+{
+"id": "photos/floor-standup",
+"src": "lib/photos/floor-standup.jpg",
+"thumb": "lib/photos/floor-standup-t.jpg",
+"name": "Floor standup",
+"w": 1200,
+"h": 800,
+"cat": "photos"
+},
+{
+"id": "photos/in-motion-01",
+"src": "lib/photos/in-motion-01.jpg",
+"thumb": "lib/photos/in-motion-01-t.jpg",
+"name": "In motion 01",
+"w": 1450,
+"h": 1800,
+"cat": "photos"
+},
+{
+"id": "photos/in-motion-02",
+"src": "lib/photos/in-motion-02.jpg",
+"thumb": "lib/photos/in-motion-02-t.jpg",
+"name": "In motion 02",
+"w": 1450,
+"h": 1800,
+"cat": "photos"
+},
+{
+"id": "photos/in-motion-03",
+"src": "lib/photos/in-motion-03.jpg",
+"thumb": "lib/photos/in-motion-03-t.jpg",
+"name": "In motion 03",
+"w": 1450,
+"h": 1800,
+"cat": "photos"
+},
+{
+"id": "photos/in-motion-04",
+"src": "lib/photos/in-motion-04.jpg",
+"thumb": "lib/photos/in-motion-04-t.jpg",
+"name": "In motion 04",
+"w": 1450,
+"h": 1800,
+"cat": "photos"
+},
+{
+"id": "photos/kiln-walkway",
+"src": "lib/photos/kiln-walkway.jpg",
+"thumb": "lib/photos/kiln-walkway-t.jpg",
+"name": "Kiln walkway",
+"w": 1800,
+"h": 1800,
+"cat": "photos"
+},
+{
+"id": "photos/line-walkthrough",
+"src": "lib/photos/line-walkthrough.jpg",
+"thumb": "lib/photos/line-walkthrough-t.jpg",
+"name": "Line walkthrough",
+"w": 1264,
+"h": 848,
+"cat": "photos"
+},
+{
+"id": "photos/machine-hall",
+"src": "lib/photos/machine-hall.jpg",
+"thumb": "lib/photos/machine-hall-t.jpg",
+"name": "Machine hall",
+"w": 1584,
+"h": 672,
+"cat": "photos"
+},
+{
+"id": "photos/machine-shop-crew",
+"src": "lib/photos/machine-shop-crew.jpg",
+"thumb": "lib/photos/machine-shop-crew-t.jpg",
+"name": "Machine shop crew",
+"w": 1024,
+"h": 1024,
+"cat": "photos"
+},
+{
+"id": "photos/machine-shop-gangway",
+"src": "lib/photos/machine-shop-gangway.jpg",
+"thumb": "lib/photos/machine-shop-gangway-t.jpg",
+"name": "Machine shop gangway",
+"w": 1800,
+"h": 1800,
+"cat": "photos"
+},
+{
+"id": "photos/mezzanine-overview",
+"src": "lib/photos/mezzanine-overview.jpg",
+"thumb": "lib/photos/mezzanine-overview-t.jpg",
+"name": "Mezzanine overview",
+"w": 800,
+"h": 533,
+"cat": "photos"
+},
+{
+"id": "photos/mill-gangway",
+"src": "lib/photos/mill-gangway.jpg",
+"thumb": "lib/photos/mill-gangway-t.jpg",
+"name": "Mill gangway",
+"w": 1800,
+"h": 1800,
+"cat": "photos"
+},
+{
+"id": "photos/plant-hall-wide",
+"src": "lib/photos/plant-hall-wide.jpg",
+"thumb": "lib/photos/plant-hall-wide-t.jpg",
+"name": "Plant hall wide",
+"w": 1584,
+"h": 672,
+"cat": "photos"
+},
+{
+"id": "photos/refinery-at-dusk",
+"src": "lib/photos/refinery-at-dusk.jpg",
+"thumb": "lib/photos/refinery-at-dusk-t.jpg",
+"name": "Refinery at dusk",
+"w": 1376,
+"h": 768,
+"cat": "photos"
+},
+{
+"id": "photos/site-visit",
+"src": "lib/photos/site-visit.jpg",
+"thumb": "lib/photos/site-visit-t.jpg",
+"name": "Site visit",
+"w": 800,
+"h": 533,
+"cat": "photos"
+},
+{
+"id": "photos/site-walk-team",
+"src": "lib/photos/site-walk-team.jpg",
+"thumb": "lib/photos/site-walk-team-t.jpg",
+"name": "Site walk team",
+"w": 1536,
+"h": 1600,
+"cat": "photos"
+},
+{
+"id": "photos/team-on-the-floor",
+"src": "lib/photos/team-on-the-floor.jpg",
+"thumb": "lib/photos/team-on-the-floor-t.jpg",
+"name": "Team on the floor",
+"w": 1800,
+"h": 1350,
+"cat": "photos"
+},
+{
+"id": "photos/valve-check-tablet",
+"src": "lib/photos/valve-check-tablet.jpg",
+"thumb": "lib/photos/valve-check-tablet-t.jpg",
+"name": "Valve check tablet",
+"w": 1024,
+"h": 1024,
+"cat": "photos"
+},
+{
+"id": "photos/warehouse-forklift",
+"src": "lib/photos/warehouse-forklift.jpg",
+"thumb": "lib/photos/warehouse-forklift-t.jpg",
+"name": "Warehouse forklift",
+"w": 1584,
+"h": 672,
+"cat": "photos"
+},
+{
+"id": "photos/whiteboard-sketch",
+"src": "lib/photos/whiteboard-sketch.jpg",
+"thumb": "lib/photos/whiteboard-sketch-t.jpg",
+"name": "Whiteboard sketch",
+"w": 1200,
+"h": 800,
+"cat": "photos"
+},
+{
+"id": "photos/workshop-planning",
+"src": "lib/photos/workshop-planning.jpg",
+"thumb": "lib/photos/workshop-planning-t.jpg",
+"name": "Workshop planning",
+"w": 800,
+"h": 533,
+"cat": "photos"
+},
+{
+"id": "objects/edge-computer",
+"src": "lib/objects/edge-computer.webp",
+"thumb": "lib/objects/edge-computer-t.webp",
+"name": "Edge computer",
+"w": 875,
+"h": 728,
+"cat": "objects"
+},
+{
+"id": "objects/edge-computer-rail",
+"src": "lib/objects/edge-computer-rail.webp",
+"thumb": "lib/objects/edge-computer-rail-t.webp",
+"name": "Edge computer on a rail",
+"w": 1000,
+"h": 903,
+"cat": "objects"
+},
+{
+"id": "objects/field-case",
+"src": "lib/objects/field-case.webp",
+"thumb": "lib/objects/field-case-t.webp",
+"name": "Field case",
+"w": 761,
+"h": 868,
+"cat": "objects"
+},
+{
+"id": "objects/field-radio",
+"src": "lib/objects/field-radio.webp",
+"thumb": "lib/objects/field-radio-t.webp",
+"name": "Field radio",
+"w": 422,
+"h": 1000,
+"cat": "objects"
+},
+{
+"id": "objects/gpu-server",
+"src": "lib/objects/gpu-server.webp",
+"thumb": "lib/objects/gpu-server-t.webp",
+"name": "GPU server",
+"w": 1000,
+"h": 706,
+"cat": "objects"
+},
+{
+"id": "objects/gpu-server-cutaway",
+"src": "lib/objects/gpu-server-cutaway.webp",
+"thumb": "lib/objects/gpu-server-cutaway-t.webp",
+"name": "GPU server cutaway",
+"w": 926,
+"h": 749,
+"cat": "objects"
+},
+{
+"id": "objects/pump",
+"src": "lib/objects/pump.webp",
+"thumb": "lib/objects/pump-t.webp",
+"name": "Pump",
+"w": 841,
+"h": 761,
+"cat": "objects"
+},
+{
+"id": "objects/sensor",
+"src": "lib/objects/sensor.webp",
+"thumb": "lib/objects/sensor-t.webp",
+"name": "Sensor",
+"w": 638,
+"h": 721,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-01",
+"src": "lib/objects/cutaway-01.webp",
+"thumb": "lib/objects/cutaway-01-t.webp",
+"name": "Cutaway 01",
+"w": 1400,
+"h": 990,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-02",
+"src": "lib/objects/cutaway-02.webp",
+"thumb": "lib/objects/cutaway-02-t.webp",
+"name": "Cutaway 02",
+"w": 1400,
+"h": 1235,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-03",
+"src": "lib/objects/cutaway-03.webp",
+"thumb": "lib/objects/cutaway-03-t.webp",
+"name": "Cutaway 03",
+"w": 624,
+"h": 671,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-04",
+"src": "lib/objects/cutaway-04.webp",
+"thumb": "lib/objects/cutaway-04-t.webp",
+"name": "Cutaway 04",
+"w": 927,
+"h": 674,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-05",
+"src": "lib/objects/cutaway-05.webp",
+"thumb": "lib/objects/cutaway-05-t.webp",
+"name": "Cutaway 05",
+"w": 1400,
+"h": 1153,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-06",
+"src": "lib/objects/cutaway-06.webp",
+"thumb": "lib/objects/cutaway-06-t.webp",
+"name": "Cutaway 06",
+"w": 1400,
+"h": 882,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-07",
+"src": "lib/objects/cutaway-07.webp",
+"thumb": "lib/objects/cutaway-07-t.webp",
+"name": "Cutaway 07",
+"w": 1400,
+"h": 935,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-08",
+"src": "lib/objects/cutaway-08.webp",
+"thumb": "lib/objects/cutaway-08-t.webp",
+"name": "Cutaway 08",
+"w": 1400,
+"h": 1321,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-09",
+"src": "lib/objects/cutaway-09.webp",
+"thumb": "lib/objects/cutaway-09-t.webp",
+"name": "Cutaway 09",
+"w": 1400,
+"h": 894,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-10",
+"src": "lib/objects/cutaway-10.webp",
+"thumb": "lib/objects/cutaway-10-t.webp",
+"name": "Cutaway 10",
+"w": 642,
+"h": 1395,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-11-a",
+"src": "lib/objects/cutaway-11-a.webp",
+"thumb": "lib/objects/cutaway-11-a-t.webp",
+"name": "Cutaway 11 a",
+"w": 1400,
+"h": 1235,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-11-b",
+"src": "lib/objects/cutaway-11-b.webp",
+"thumb": "lib/objects/cutaway-11-b-t.webp",
+"name": "Cutaway 11 b",
+"w": 1400,
+"h": 1235,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-11-c",
+"src": "lib/objects/cutaway-11-c.webp",
+"thumb": "lib/objects/cutaway-11-c-t.webp",
+"name": "Cutaway 11 c",
+"w": 1400,
+"h": 1235,
+"cat": "objects"
+},
+{
+"id": "objects/cutaway-11",
+"src": "lib/objects/cutaway-11.webp",
+"thumb": "lib/objects/cutaway-11-t.webp",
+"name": "Cutaway 11",
+"w": 1400,
+"h": 781,
+"cat": "objects"
+},
+{
+"id": "objects/exploded-01",
+"src": "lib/objects/exploded-01.webp",
+"thumb": "lib/objects/exploded-01-t.webp",
+"name": "Exploded 01",
+"w": 637,
+"h": 1400,
+"cat": "objects"
+},
+{
+"id": "objects/exploded-02",
+"src": "lib/objects/exploded-02.webp",
+"thumb": "lib/objects/exploded-02-t.webp",
+"name": "Exploded 02",
+"w": 1400,
+"h": 944,
+"cat": "objects"
+},
+{
+"id": "objects/exploded-03",
+"src": "lib/objects/exploded-03.webp",
+"thumb": "lib/objects/exploded-03-t.webp",
+"name": "Exploded 03",
+"w": 1400,
+"h": 783,
+"cat": "objects"
+},
+{
+"id": "objects/exploded-04",
+"src": "lib/objects/exploded-04.webp",
+"thumb": "lib/objects/exploded-04-t.webp",
+"name": "Exploded 04",
+"w": 1400,
+"h": 782,
+"cat": "objects"
+},
+{
+"id": "objects/object-control-cabinet",
+"src": "lib/objects/object-control-cabinet.webp",
+"thumb": "lib/objects/object-control-cabinet-t.webp",
+"name": "Control cabinet",
+"w": 800,
+"h": 533,
+"cat": "objects"
+},
+{
+"id": "objects/object-field-backpack",
+"src": "lib/objects/object-field-backpack.webp",
+"thumb": "lib/objects/object-field-backpack-t.webp",
+"name": "Field backpack",
+"w": 800,
+"h": 533,
+"cat": "objects"
+},
+{
+"id": "objects/object-gear-motor",
+"src": "lib/objects/object-gear-motor.webp",
+"thumb": "lib/objects/object-gear-motor-t.webp",
+"name": "Gear motor",
+"w": 800,
+"h": 533,
+"cat": "objects"
+},
+{
+"id": "objects/object-sensor",
+"src": "lib/objects/object-sensor.webp",
+"thumb": "lib/objects/object-sensor-t.webp",
+"name": "Sensor",
+"w": 1400,
+"h": 764,
+"cat": "objects"
+},
+{
+"id": "objects/figure-microscope",
+"src": "lib/objects/figure-microscope.svg",
+"thumb": "lib/objects/figure-microscope.svg",
+"name": "Microscope (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-ops-console",
+"src": "lib/objects/figure-ops-console.svg",
+"thumb": "lib/objects/figure-ops-console.svg",
+"name": "Ops console (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-phone",
+"src": "lib/objects/figure-phone.svg",
+"thumb": "lib/objects/figure-phone.svg",
+"name": "Phone (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-poc-sitecase",
+"src": "lib/objects/figure-poc-sitecase.svg",
+"thumb": "lib/objects/figure-poc-sitecase.svg",
+"name": "Poc sitecase (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-rack",
+"src": "lib/objects/figure-rack.svg",
+"thumb": "lib/objects/figure-rack.svg",
+"name": "Rack (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-robotarm",
+"src": "lib/objects/figure-robotarm.svg",
+"thumb": "lib/objects/figure-robotarm.svg",
+"name": "Robotarm (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-safe",
+"src": "lib/objects/figure-safe.svg",
+"thumb": "lib/objects/figure-safe.svg",
+"name": "Safe (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-stamp",
+"src": "lib/objects/figure-stamp.svg",
+"thumb": "lib/objects/figure-stamp.svg",
+"name": "Stamp (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-survey",
+"src": "lib/objects/figure-survey.svg",
+"thumb": "lib/objects/figure-survey.svg",
+"name": "Survey (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "objects/figure-typewriter",
+"src": "lib/objects/figure-typewriter.svg",
+"thumb": "lib/objects/figure-typewriter.svg",
+"name": "Typewriter (figure)",
+"w": 400.0,
+"h": 320.0,
+"cat": "objects"
+},
+{
+"id": "icons/alarm",
+"src": "lib/icons/alarm.webp",
+"thumb": "lib/icons/alarm-t.webp",
+"name": "Alarm",
+"w": 700,
+"h": 609,
+"cat": "icons"
+},
+{
+"id": "icons/bar-blocks",
+"src": "lib/icons/bar-blocks.webp",
+"thumb": "lib/icons/bar-blocks-t.webp",
+"name": "Bar blocks",
+"w": 512,
+"h": 512,
+"cat": "icons"
+},
+{
+"id": "icons/binder",
+"src": "lib/icons/binder.webp",
+"thumb": "lib/icons/binder-t.webp",
+"name": "Binder",
+"w": 512,
+"h": 512,
+"cat": "icons"
+},
+{
+"id": "icons/cursor",
+"src": "lib/icons/cursor.webp",
+"thumb": "lib/icons/cursor-t.webp",
+"name": "Cursor",
+"w": 464,
+"h": 445,
+"cat": "icons"
+},
+{
+"id": "icons/document",
+"src": "lib/icons/document.webp",
+"thumb": "lib/icons/document-t.webp",
+"name": "Document",
+"w": 700,
+"h": 492,
+"cat": "icons"
+},
+{
+"id": "icons/gauge",
+"src": "lib/icons/gauge.webp",
+"thumb": "lib/icons/gauge-t.webp",
+"name": "Gauge",
+"w": 700,
+"h": 691,
+"cat": "icons"
+},
+{
+"id": "icons/governor",
+"src": "lib/icons/governor.webp",
+"thumb": "lib/icons/governor-t.webp",
+"name": "Governor",
+"w": 700,
+"h": 700,
+"cat": "icons"
+},
+{
+"id": "icons/hard-hat",
+"src": "lib/icons/hard-hat.webp",
+"thumb": "lib/icons/hard-hat-t.webp",
+"name": "Hard hat",
+"w": 512,
+"h": 512,
+"cat": "icons"
+},
+{
+"id": "icons/layered-frame",
+"src": "lib/icons/layered-frame.webp",
+"thumb": "lib/icons/layered-frame-t.webp",
+"name": "Layered frame",
+"w": 512,
+"h": 512,
+"cat": "icons"
+},
+{
+"id": "icons/lock",
+"src": "lib/icons/lock.webp",
+"thumb": "lib/icons/lock-t.webp",
+"name": "Lock",
+"w": 400,
+"h": 622,
+"cat": "icons"
+},
+{
+"id": "icons/magnifier",
+"src": "lib/icons/magnifier.webp",
+"thumb": "lib/icons/magnifier-t.webp",
+"name": "Magnifier",
+"w": 512,
+"h": 512,
+"cat": "icons"
+},
+{
+"id": "icons/monitor-trend",
+"src": "lib/icons/monitor-trend.webp",
+"thumb": "lib/icons/monitor-trend-t.webp",
+"name": "Monitor trend",
+"w": 512,
+"h": 512,
+"cat": "icons"
+},
+{
+"id": "icons/server-stack",
+"src": "lib/icons/server-stack.webp",
+"thumb": "lib/icons/server-stack-t.webp",
+"name": "Server stack",
+"w": 512,
+"h": 512,
+"cat": "icons"
+},
+{
+"id": "product/operations-state-1",
+"src": "lib/product/operations-state-1.jpg",
+"thumb": "lib/product/operations-state-1-t.jpg",
+"name": "Operations state 1",
+"w": 2000,
+"h": 1125,
+"cat": "product"
+},
+{
+"id": "product/operations-state-2",
+"src": "lib/product/operations-state-2.jpg",
+"thumb": "lib/product/operations-state-2-t.jpg",
+"name": "Operations state 2",
+"w": 2000,
+"h": 1125,
+"cat": "product"
+},
+{
+"id": "product/operations-state-3",
+"src": "lib/product/operations-state-3.jpg",
+"thumb": "lib/product/operations-state-3-t.jpg",
+"name": "Operations state 3",
+"w": 2000,
+"h": 1125,
+"cat": "product"
+},
+{
+"id": "product/operations-state-4",
+"src": "lib/product/operations-state-4.jpg",
+"thumb": "lib/product/operations-state-4-t.jpg",
+"name": "Operations state 4",
+"w": 2000,
+"h": 1125,
+"cat": "product"
+},
+{
+"id": "portraits/sample-1",
+"src": "lib/portraits/sample-1.jpg",
+"thumb": "lib/portraits/sample-1-t.jpg",
+"name": "Sample portrait 1",
+"w": 933,
+"h": 1400,
+"cat": "portraits",
+"sample": true
+},
+{
+"id": "portraits/sample-2",
+"src": "lib/portraits/sample-2.jpg",
+"thumb": "lib/portraits/sample-2-t.jpg",
+"name": "Sample portrait 2",
+"w": 933,
+"h": 1400,
+"cat": "portraits",
+"sample": true
+},
+{
+"id": "portraits/sample-3",
+"src": "lib/portraits/sample-3.jpg",
+"thumb": "lib/portraits/sample-3-t.jpg",
+"name": "Sample portrait 3",
+"w": 933,
+"h": 1400,
+"cat": "portraits",
+"sample": true
+},
+{
+"id": "portraits/sample-4",
+"src": "lib/portraits/sample-4.jpg",
+"thumb": "lib/portraits/sample-4-t.jpg",
+"name": "Sample portrait 4",
+"w": 934,
+"h": 1400,
+"cat": "portraits",
+"sample": true
+}
+]
+}
