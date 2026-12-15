@@ -755,7 +755,18 @@ async function stagePages(){
 }
 function busy(msg){ const b = document.createElement("div"); b.className = "busy"; b.innerHTML = `<div role="status">${esc(msg)}</div>`; document.body.appendChild(b); return {set:t => b.firstChild.textContent = t, done:() => b.remove()}; }
 const fileBase = () => (deck.name || "ferry deck").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-function saveBlob(blob, name){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+/* inside the Claude artifact a plain browser download is blocked without a word, so files go through the artifact's own downloads helper when it's there */
+let DL = null, DLP = null; try{ if(window.claude && window.claude.use) DLP = window.claude.use("downloads").then(d => (DL = d)).catch(() => null); }catch(e){}
+const inFrame = (() => { try{ return window.top !== window.self; }catch(e){ return true; } })();
+// resolves true when the file was handed over, false when the viewer said no or it couldn't be saved (and says so)
+async function saveBlob(blob, name){
+  if(!DL && DLP) await Promise.race([DLP, new Promise(r => setTimeout(r, 5000))]);
+  if(DL){ try{ await DL.save({filename:name, data:blob}); return true; }
+    catch(e){ const c = e && e.code; if(c === "declined") return false;
+      if(c === "rate_limited"){ toast("A download is already waiting for an answer. Try again in a moment."); return false; }
+      if(c === "host_unavailable"){ toast("This app can’t save files. Open the library creator in a browser on a computer to download."); return false; } } }
+  if(inFrame && !DL){ toast("Downloads aren’t available in this view. Open the library creator in its own tab to download."); return false; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); return true; }
 async function exportPdf(){
   const b = busy("Making the PDF…");
   try{
@@ -765,7 +776,7 @@ async function exportPdf(){
       if(i) pdf.addPage("a4", D.portrait ? "portrait" : "landscape"); pdf.addImage(url, "JPEG", 0, 0, D.portrait ? 210 : 297, D.portrait ? 297 : 210);
       textLayer(pdf, pages[i]); }
     pdf.setProperties({title:deck.name, author:(deck.rep && deck.rep.name) || "Ferry", creator:"Ferry"}); pdf.setLanguage && pdf.setLanguage("en-GB");
-    pdf.save(fileBase() + ".pdf"); toast("PDF downloaded.");
+    if(await saveBlob(pdf.output("blob"), fileBase() + ".pdf")) toast("PDF downloaded.");
   }catch(e){ console.error(e); toast("The PDF didn’t work. Try again, or use the PowerPoint download."); }
   finally{ b.done(); $("#stage").innerHTML = ""; const dl = $("#eDl"); if(dl) dl.focus(); }
 }
@@ -790,7 +801,7 @@ async function exportFonts(){
   const z = new JSZip(); const fs = ["MontaguSlab144pt-Medium.otf","MontaguSlab16pt-Medium.otf","Figtree-Regular.ttf","Figtree-Medium.ttf","DMMono-Light.ttf","DMMono-Regular.ttf","DMMono-Medium.ttf"];
   for(const f of fs) z.file(f, await (await fetch("lib/fonts/" + f)).blob());
   z.file("Read me.txt", "Install these fonts once (double-click each file, then Install) so Ferry decks look right in PowerPoint and Keynote.\nMontagu Slab, Figtree and DM Mono are free fonts under the SIL Open Font Licence.\n");
-  saveBlob(await z.generateAsync({type:"blob"}), "ferry-deck-fonts.zip");
+  if(await saveBlob(await z.generateAsync({type:"blob"}), "ferry-deck-fonts.zip")) toast("Fonts downloaded. Double-click each one to install it.");
 }
 /* PowerPoint: every text, box and picture on the page becomes its own PowerPoint object, in place */
 const PX = 11.693 / W, PT = PX * 72;
@@ -860,8 +871,8 @@ async function exportPptx(){
     const pages = await stagePages(); const pptx = new PptxGenJS();
     if(dims(deck.pages[0]).portrait){ pptx.defineLayout({name:"A4P", width:8.268, height:11.693}); pptx.layout = "A4P"; } else { pptx.defineLayout({name:"A4L", width:11.693, height:8.268}); pptx.layout = "A4L"; } pptx.author = (deck.rep && deck.rep.name) || "Ferry"; pptx.company = "Ferry"; pptx.title = deck.name;
     for(let i = 0; i < pages.length; i++){ b.set(`Making the PowerPoint… page ${i+1} of ${pages.length}`); await slideFrom(pptx, pages[i]); }
-    const blob = await pptx.write({outputType:"blob"}); saveBlob(blob, fileBase() + ".pptx");
-    toast("PowerPoint downloaded. If the type looks wrong, install the fonts from the Download menu.", null, null, 9000);
+    const blob = await pptx.write({outputType:"blob"});
+    if(await saveBlob(blob, fileBase() + ".pptx")) toast("PowerPoint downloaded. If the type looks wrong, install the fonts from the Download menu.", null, null, 9000);
   }catch(e){ console.error(e); toast("The PowerPoint didn’t work. Try again, or download the PDF."); }
   finally{ b.done(); $("#stage").innerHTML = ""; const dl = $("#eDl"); if(dl) dl.focus(); }
 }
