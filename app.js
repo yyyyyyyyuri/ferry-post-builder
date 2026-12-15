@@ -1,4 +1,4 @@
-/* Ferry post builder: app. Templates live in templates.js (window.PBT).
+/* Ferry library creator: the LinkedIn post builder and the library home. Templates live in templates.js (window.PBT).
    The post is the interface: every page sits on the canvas at a readable size, you type on it,
    you drag pictures onto it, and a LinkedIn preview shows it as people will see it. */
 {
@@ -10,6 +10,7 @@ const uid = () => Math.random().toString(36).slice(2,10);
 const KEY = "ferry-pb-v1";
 
 const ICONS = {
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
   back:'<path d="M15 6l-6 6 6 6"/>', undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/>', redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/>',
   export:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>', plus:'<path d="M12 5v14M5 12h14"/>', copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2h3"/>',
   trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', up:'<path d="M6 15l6-6 6 6"/>', down:'<path d="M6 9l6 6 6-6"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>',
@@ -54,6 +55,16 @@ window.PB_SRC = v => { if(!v) return null; if(v.up) return UPL[v.up] || null; co
 
 /* ---------------- storage ---------------- */
 function load(){ try{ const d = JSON.parse(localStorage.getItem(KEY)||"null"); if(d && Array.isArray(d.posts)) POSTS = d.posts; }catch(e){} }
+function dropEmptyOptional(p, root){ try{ fieldsOf(p).filter(f => f.type === "img" && f.optional && !getP(p.d, f.k)).forEach(f => $$(`.im.ph[data-i="${f.k}"]`, root).forEach(e => e.remove())); }catch(e){} }
+document.addEventListener("click", e => {
+  const el = e.target.closest && e.target.closest("#canvas .tx[data-k]"); if(!el || !el.isContentEditable) return;
+  const sl = getSelection(); if(!sl.isCollapsed || !sl.anchorNode || sl.anchorNode.nodeType !== 3) return;
+  const node = sl.anchorNode, txt = node.textContent, at = sl.anchorOffset, a = txt.lastIndexOf("[", at), b = txt.indexOf("]", Math.max(0, at - 1));
+  if(a >= 0 && b > a && b >= at - 1 && txt.slice(a, b).indexOf("]") < 0 && b - a < 120){ const r = document.createRange(); r.setStart(node, a); r.setEnd(node, b + 1); sl.removeAllRanges(); sl.addRange(r); }
+});
+function saveNow(){ clearTimeout(saveT); try{ localStorage.setItem(KEY, JSON.stringify({posts:POSTS})); }catch(e){} }
+addEventListener("beforeunload", () => { try{ if(view === "editor" && typeof flush === "function") flush(); }catch(e){} saveNow(); });
+document.addEventListener("visibilitychange", () => { if(document.hidden) saveNow(); });
 function persist(){ clearTimeout(saveT); saveT = setTimeout(()=>{ try{ localStorage.setItem(KEY, JSON.stringify({posts:POSTS})); }catch(e){ toast("This browser couldn’t save the draft. Download before you close the tab."); } }, 300); }
 let idb = null;
 function idbOpen(){ return new Promise(res => { try{ const r = indexedDB.open("ferry-pb", 1); r.onupgradeneeded = () => r.result.createObjectStore("up"); r.onsuccess = () => { idb = r.result; res(); }; r.onerror = () => res(); }catch(e){ res(); } }); }
@@ -67,7 +78,8 @@ function setP(o, p, v){ const ks = p.split("."); let a = o; ks.slice(0,-1).forEa
 function newPage(tplId, v, d){ const t = BYID[tplId]; v = v||t.variants[0][0]; return {id:uid(), tpl:tplId, v, d:Object.assign(clone(t.sample), t.vsample && t.vsample[v] ? clone(t.vsample[v]) : {}, d?clone(d):{}), grid:null}; }
 function newPost(starter, ground, v){
   const s = STARTERS.find(x => x.id === starter);
-  return {id:uid(), name:s.name, starter:s.id, ground:ground||"ink", caption:"", updated:Date.now(), pages:s.pages.map((p, i) => newPage(p.tpl, i === 0 && v ? v : p.v, p.d))};
+  const np = {id:uid(), name:s.name, starter:s.id, ground:ground||"ink", caption:"", updated:Date.now(), pages:s.pages.map((p, i) => newPage(p.tpl, i === 0 && v ? v : p.v, p.d))};
+  np._orig = JSON.stringify(np.pages); np._origName = np.name; np._origGround = np.ground; return np;
 }
 const tplOf = p => BYID[p.tpl];
 const moving = p => !!(p && p.motion && tplOf(p).motion);
@@ -229,44 +241,134 @@ function thumb(p, w, ground){
 }
 
 /* ================= home ================= */
-let homeGround = "ink", homeFam = null, homeTab = "templates", homeSize = "post";
+let homeGround = "ink", homeFam = null, homeTab = "home", homeSize = "post";
 // what people come to make, in their words; each opens the designs for it
 const TASKS = [["hiring","A job ad","One role, or all of them","users"],["people","Welcome someone","New joiners and team moments","heart"],["events","An event","Where to find us, who is speaking","calendar"],["posts","A number or news","Stats, quotes, launches, articles","chart"],["explainer","An explainer","Ten pages that tell one story","layers"],["links","A link preview","The picture behind a shared link","link"],["all","Something else","Every design, all in one place","grid"]];
-const HOME_TABS = [["templates","Use a design","Ready-made Ferry posts. Change the words and pictures.","grid"],["free","Build your own","Pick rows and columns, then add titles, photos and more.","layout"],["gen","Make an image","Write a Gemini prompt in Ferry’s style, in a few clicks.","spark"],["deck","Sales decks","One-pagers, decks and proposals for one client.","layers"]];
-function renderHome(){
-  view = "home"; post = null; if(location.hash) history.replaceState(null, "", location.pathname + location.search);
-  const app = $("#app");
-  const drafts = POSTS.slice().sort((a,b) => b.updated - a.updated);
-  app.innerHTML = `<div id="home"><div class="h-wrap">
-    <header class="h-top"><span class="logo-ui">${window.PB_LOGO_UI||""}</span>
-      <h1>What are you posting today?</h1>
-      <p>Pick a design or build your own, then click anything on it to make it yours. You’ll see the post exactly as LinkedIn will.</p></header>
-    ${drafts.length ? `<section class="h-sec"><div class="h-bar"><h2>Carry on</h2><p class="note h-saved">${ic("info")}Saved in this browser only, so they won’t show on another computer.</p></div><div class="drafts" id="hD"></div></section>` : ""}
-    <nav class="h-tabs" role="tablist">${HOME_TABS.map(([k,l,dsc,i]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k===homeTab}">${ic(i)}<span><b>${l}</b><small>${dsc}</small></span></button>`).join("")}</nav>
-    <div id="hBody"></div>
-  </div></div>`;
-  $$(".h-tabs button").forEach(b => b.onclick = () => { if(b.dataset.tab === "deck"){ location.href = "deck.html"; return; } homeTab = b.dataset.tab; renderHome(); });
-  const body = $("#hBody");
-  if(homeTab === "templates") homeTemplates(body);
-  if(homeTab === "free") homeFree(body);
-  if(homeTab === "gen") renderGen(body, {});
-  const hd = $("#hD");
-  if(hd) drafts.forEach(d => {
-    const w = document.createElement("div"); w.className = "draft";
-    const b = document.createElement("button"); b.type = "button"; b.className = "draft-b";
-    const th = thumb(d.pages[0], 132, d.ground); b.appendChild(th);
-    b.insertAdjacentHTML("beforeend", `<div><b>${esc(d.name||"Untitled")}</b><span>${d.pages.length > 1 ? `${d.pages.length} pages` : "Single image"} · ${timeAgo(new Date(d.updated))}</span></div>`);
-    b.onclick = () => openPost(d.id);
-    const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.title = "Delete"; del.setAttribute("aria-label", `Delete ${d.name}`); del.innerHTML = ic("trash");
-    del.onclick = () => confirmBox(`Delete “${d.name}”?`, "It’s removed from this browser. This can’t be undone.", "Delete", () => { POSTS = POSTS.filter(x => x.id !== d.id); persist(); renderHome(); });
-    w.append(b, del); hd.appendChild(w);
-  });
+/* ================= home: the library creator =================
+   One place for everything Ferry makes: posts for LinkedIn, decks for a client, longer documents.
+   Sales decks live in deck.html; their drafts are read from the same browser storage so "Carry on" shows everything.
+   Each view has its own address (#make/<kind>, #build, #image, #post-<id>) so Back, reload and links land in the same place. */
+const DECK_KEY = "ferry-decks-v1";
+const DECK_KINDS = [["onepager","One-pager","One page to leave behind after a first call.",1],["intro","Introduction deck","Their problem, what Ferry does, the proof and what happens next.",5],["proposal","Proof of Concept proposal","Scope, timeline, measures, fees, data and terms.",14],["case","Case study","A customer story to send to anyone who asks how it works.",4]];
+const DOC_KINDS = [["whitepaper","White paper"],["report","Report"]];
+let showAllDrafts = false, homeCameBack = false;
+function loadDecks(){ try{ return JSON.parse(localStorage.getItem(DECK_KEY)) || []; }catch(e){ return []; } }
+function saveDecks(d){ try{ localStorage.setItem(DECK_KEY, JSON.stringify(d)); }catch(e){} }
+const untouchedPost = p => p._orig && JSON.stringify(p.pages) === p._orig && (p.caption||"") === "" && p.name === p._origName && (p._origGround == null || p.ground === p._origGround);
+/* where the home is, from the address */
+function homeRoute(){ const h = location.hash; let m;
+  if((m = /^#make\/(\w+)$/.exec(h)) && (m[1] === "all" || TASKS.some(t => t[0] === m[1]))){ homeFam = m[1]; homeTab = "home"; }
+  else if(h === "#build"){ homeFam = null; homeTab = "free"; }
+  else if(h === "#image"){ homeFam = null; homeTab = "gen"; }
+  else { homeFam = null; homeTab = "home"; if(h && h !== "#missing" && !/^#post-/.test(h)) history.replaceState(null, "", location.pathname + location.search); } }
+function goHome(hash){ if(!hash) homeCameBack = true; const url = location.pathname + location.search + (hash || ""); if(location.hash !== (hash || "")) history.pushState(hash ? {sub:1} : null, "", url); homeRoute(); renderHome(); }
+addEventListener("popstate", () => { homeCameBack = true; const m = /^#post-(\w+)/.exec(location.hash); if(m && POSTS.find(p => p.id === m[1])){ if(!post || post.id !== m[1]) openPost(m[1], true); return; }
+  if(m) history.replaceState(null, "", location.pathname + location.search); if(view === "editor" && typeof flush === "function") flush(); homeRoute(); renderHome(); });
+
+function rowCard({art, title, line, onclick, href, label}){
+  const b = document.createElement(href ? "a" : "button"); b.className = "mkrow";
+  if(href) b.href = href; else b.type = "button";
+  b.setAttribute("aria-label", label || `${title}. ${line}`);
+  const a = document.createElement("div"); a.className = "mk-art"; a.setAttribute("aria-hidden", "true"); if(art) a.appendChild(art); b.appendChild(a);
+  b.insertAdjacentHTML("beforeend", `<div class="mk-txt"><b>${esc(title)}</b><span>${esc(line)}</span></div>${href ? `<span class="mk-go" aria-hidden="true">${ic("arrow")}</span>` : ""}`);
+  if(onclick) b.onclick = onclick;
+  return b;
 }
+function miniPost(pages){ const w = document.createElement("div"); w.className = "mk-stack" + (pages.length > 1 ? " multi" : "");
+  pages.slice(0, 2).reverse().forEach((p, j, arr) => { const S = sizeOf(p); const th = thumb(p, S.w > S.h ? 92 : 58, homeGround); th.style.setProperty("--k", arr.length-1-j); w.appendChild(th); }); return w; }
+function imgArt(src){ const im = document.createElement("img"); im.src = src; im.alt = ""; im.className = "mk-img"; return im; }
+function iconArt(name){ const d = document.createElement("div"); d.className = "mk-ico"; d.innerHTML = ic(name); return d; }
+
+function renderHome(){
+  view = "home"; post = null;
+  const app = $("#app");
+  const sub = homeFam ? "fam" : (homeTab === "free" || homeTab === "gen") ? homeTab : null;
+  // a design that was only looked at, never changed, isn't a draft
+  const before = POSTS.length; POSTS = POSTS.filter(p => !untouchedPost(p)); if(POSTS.length !== before) persist();
+  const decks = loadDecks();
+  const drafts = POSTS.map(p => ({kind:"post", id:p.id, name:p.name || "Untitled", updated:p.updated || 0, src:p}))
+    .concat(decks.map(d => ({kind:"deck", id:d.id, name:d.name || "Untitled", updated:d.updated || 0, src:d})))
+    .sort((a,b) => b.updated - a.updated);
+  const subName = sub === "fam" ? (homeFam === "all" ? "Every LinkedIn design" : (TASKS.find(t => t[0] === homeFam)||[])[1]) : sub === "free" ? "Build your own post" : sub === "gen" ? "Make an image" : "";
+  document.title = sub ? `${subName} · Ferry library creator` : "Ferry library creator";
+  app.innerHTML = `<div id="home"><div class="h-wrap">
+    <nav class="h-nav" aria-label="Library"><a class="logo-ui" href="index.html" aria-label="Ferry library creator, home">${window.PB_LOGO_UI||""}</a><span class="h-name">Library creator</span>
+      ${sub ? `<button type="button" class="btn ghost" id="hBack">${ic("back")}<span>Library</span></button>` : ""}</nav>
+    ${sub ? `<div id="hBody"></div>` : `
+    <header class="h-top"><h1>What are you making?</h1>
+      <p>Posts for LinkedIn, and decks and documents for clients, all in Ferry’s style. Pick one, change the words and pictures, then download it.</p>
+      <p class="h-jump">Go to <button type="button" class="linkbtn" data-j="hL">For LinkedIn</button> <button type="button" class="linkbtn" data-j="hC">For a client</button></p></header>
+    ${drafts.length ? `<section class="h-sec h-carry" aria-labelledby="hCo"><div class="h-bar"><h2 id="hCo">Carry on</h2><p class="note h-saved">${ic("info")}Saved in this browser only, so they won’t show on another computer.</p></div><div class="drafts dgrid" id="hD"></div>${drafts.length > 3 ? `<button type="button" class="linkbtn h-more" id="hMore" aria-expanded="${showAllDrafts}">${showAllDrafts ? "Show fewer" : `Show all ${drafts.length}`}</button>` : ""}</section>` : ""}
+    <div class="h-panels">
+      <section class="h-panel" aria-labelledby="hL"><div class="h-head"><h2 id="hL">For LinkedIn</h2><p>Posts and carousels, sized for the feed.</p></div><div class="mklist two" id="hLi"></div>
+        <p class="h-also"><button type="button" class="linkbtn" id="hAll">See every LinkedIn design</button></p></section>
+      <section class="h-panel" aria-labelledby="hC"><div class="h-head"><h2 id="hC">For a client</h2><p>Decks and one-pagers for one company. Download for PowerPoint or as a PDF.</p></div><div class="mklist" id="hCl"></div>
+        <div class="h-docs"><h3>Documents</h3><p>White papers and reports, in Ferry’s white paper style, are coming next.</p></div></section>
+    </div>`}
+  </div></div>`;
+  const back = $("#hBack"); if(back) back.onclick = () => { if(history.state && history.state.sub) history.back(); else goHome(""); };
+  if(sub){ const body = $("#hBody"); if(sub === "fam") homeTemplates(body); if(sub === "free") homeFree(body); if(sub === "gen") renderGen(body, {});
+    const h = $("#hBody h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } return; }
+
+  $$(".h-jump [data-j]").forEach(b => b.onclick = () => { const h = $("#" + b.dataset.j); h.scrollIntoView({block:"start", behavior:"smooth"}); h.tabIndex = -1; h.focus({preventScroll:true}); });
+  const li = $("#hLi");
+  TASKS.filter(t => t[0] !== "all").forEach(([k, l, dsc]) => {
+    const s = STARTERS.find(x => x.fam === k); if(!s) return;
+    const pages = s.pages.map(x => newPage(x.tpl, x.v, x.d)), n = STARTERS.filter(x => x.fam === k).length;
+    li.appendChild(rowCard({art:miniPost(pages), title:l, line:`${dsc}. ${n === 1 ? "1 design" : n + " designs"}.`, onclick:() => goHome("#make/" + k)}));
+  });
+  const fp = freePage("post", (FREE.PRESETS[1] || FREE.PRESETS[0]).id);
+  li.appendChild(rowCard({art:miniPost([fp]), title:"Build your own post", line:"Pick a size and a layout, then add titles, photos and more.", onclick:() => goHome("#build")}));
+  li.appendChild(rowCard({art:iconArt("img"), title:"Make an image", line:"Describe a picture. Get a prompt to make it in Ferry’s style with an AI image tool.", onclick:() => goHome("#image")}));
+  $("#hAll").onclick = () => goHome("#make/all");
+
+  const cl = $("#hCl");
+  DECK_KINDS.forEach(([k, l, dsc, n]) => cl.appendChild(rowCard({art:imgArt(`lib/deck/kind-${k}.webp`), title:l, line:n === 1 ? dsc : `${dsc} ${n} pages.`, href:`deck.html#new=${k}`, label:`${l}. ${dsc} Opens the deck maker.`})));
+
+  const hd = $("#hD");
+  if(hd){
+    const draw = () => { hd.innerHTML = ""; (showAllDrafts ? drafts : drafts.slice(0, 3)).forEach(d => hd.appendChild(draftCard(d))); };
+    draw();
+    const more = $("#hMore"); if(more) more.onclick = () => { showAllDrafts = !showAllDrafts; more.textContent = showAllDrafts ? "Show fewer" : `Show all ${drafts.length}`; more.setAttribute("aria-expanded", showAllDrafts); draw(); };
+  }
+  if(homeCameBack){ homeCameBack = false; const h1 = $(".h-top h1"); if(h1){ h1.tabIndex = -1; h1.focus({preventScroll:true}); } }
+  if(location.hash === "#missing"){ history.replaceState(null, "", location.pathname + location.search); undoToast("That deck isn’t saved in this browser.", null); }
+}
+function postTitle(p){
+  if(p.name !== p._origName && p.name) return p.name;
+  try{ const pg = p.pages[0], t = BYID[pg.tpl]; const fs = fieldsOf(pg).filter(f => f.type !== "img" && f.type !== "list");
+    for(const f of fs){ const v = String(getP(pg.d, f.k) || "").trim(); const sample = String(getP(t.sample || {}, f.k) || "").trim();
+      if(v && v !== sample && !/\[[^\]]*\]/.test(v)){ let t = v.replace(/\s+/g, " ").slice(0, 60); if(t === t.toUpperCase() && /[A-Z]/.test(t)) t = t[0] + t.slice(1).toLowerCase(); return t; } } }catch(e){}
+  return p.name || "Untitled";
+}
+function draftCard(d){
+  const w = document.createElement("div"); w.className = "draft";
+  const b = document.createElement(d.kind === "deck" ? "a" : "button"); b.className = "draft-b";
+  if(d.kind === "deck"){ b.href = `deck.html#${d.id}`; } else { b.type = "button"; b.onclick = () => openPost(d.id); }
+  let art, what;
+  if(d.kind === "post"){ art = document.createElement("div"); art.className = "thumb dthumb"; const S = sizeOf(d.src.pages[0]); art.appendChild(thumb(d.src.pages[0], S.w > S.h ? 120 : 66, d.src.ground)); what = `LinkedIn ${d.src.pages.length > 1 ? `carousel, ${d.src.pages.length} pages` : "post"}`; }
+  else { const k = DECK_KINDS.find(x => x[0] === d.src.kind) || DECK_KINDS[0]; art = document.createElement("div"); art.className = "thumb dthumb"; art.appendChild(imgArt(d.src.thumb || `lib/deck/kind-${k[0]}.webp`)); what = `${k[1]}, ${d.src.pages.length} ${d.src.pages.length === 1 ? "page" : "pages"}`; }
+  art.setAttribute("aria-hidden", "true"); b.appendChild(art);
+  const nm = d.kind === "deck" ? d.name : postTitle(d.src);
+  if(d.kind === "post" && nm !== d.src.name) what = `${d.src.name} · ${what}`;
+  b.insertAdjacentHTML("beforeend", `<div><b>${esc(nm)}</b><span>${esc(what)}</span><span>${timeAgo(new Date(d.updated))}</span></div>`);
+  b.setAttribute("aria-label", `${nm}, ${what}, edited ${timeAgo(new Date(d.updated))}`);
+  const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.title = "Delete"; del.setAttribute("aria-label", `Delete ${nm}`); del.innerHTML = ic("trash");
+  del.onclick = () => confirmBox(`Delete “${nm}”?`, "It’s removed from this browser.", "Delete", () => {
+    if(d.kind === "post"){ const at = POSTS.indexOf(d.src); POSTS = POSTS.filter(x => x.id !== d.id); persist(); renderHome(); undoToast(`Deleted “${nm}”.`, () => { POSTS.splice(at, 0, d.src); persist(); renderHome(); }); }
+    else { const all = loadDecks(), at = all.findIndex(x => x.id === d.id); saveDecks(all.filter(x => x.id !== d.id)); renderHome(); undoToast(`Deleted “${nm}”.`, () => { const a2 = loadDecks(); a2.splice(at, 0, d.src); saveDecks(a2); renderHome(); }); }
+  });
+  w.append(b, del); return w;
+}
+function undoToast(t, fn){ $$(".toast").forEach(x => x.remove()); const el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status");
+  el.innerHTML = `<span>${esc(t)}</span>`; if(fn){ const u = document.createElement("button"); u.type = "button"; u.className = "toast-act"; u.textContent = "Undo"; u.onclick = () => { el.remove(); fn(); }; el.appendChild(u); }
+  document.body.prepend(el); setTimeout(() => el.remove(), 10000); }
 const swatchBar = id => `<div class="swatches" id="${id}" role="group" aria-label="Colour">${Object.entries(GROUNDS).map(([k,g]) => `<button type="button" data-g="${k}" aria-pressed="${k===homeGround}" title="${g.name}"><i class="sw" style="background:${g.bg}"></i><span>${g.name}</span></button>`).join("")}</div>`;
 function designCard(pages, title, kind, onpick){
   const S = sizeOf(pages[0]);
   const b = document.createElement("button"); b.type = "button"; b.className = "design" + (pages.length > 1 ? " multi" : "") + (S.w > S.h ? " wide" : "");
-  const art = document.createElement("div"); art.className = "d-art";
+  b.setAttribute("aria-label", `${title}, ${kind}`);
+  const art = document.createElement("div"); art.className = "d-art"; art.setAttribute("aria-hidden", "true");
   const W = S.w > S.h ? 300 : S.w === S.h ? 250 : 236;
   pages.slice(0, 3).reverse().forEach((p, j, arr) => { const th = thumb(p, W, homeGround); th.classList.add("d-pg"); th.style.setProperty("--k", arr.length-1-j); art.appendChild(th); });
   b.appendChild(art);
@@ -282,9 +384,8 @@ function homeTemplates(body){
     return;
   }
   const task = TASKS.find(t => t[0] === homeFam) || TASKS[TASKS.length-1];
-  body.innerHTML = `<section class="h-sec"><div class="h-bar"><button type="button" class="btn ghost" id="hBackT">${ic("back")}<span>Back</span></button><h2>${esc(task[1])}</h2>
+  body.innerHTML = `<section class="h-sec"><div class="h-bar"><h2>${esc(homeFam === "all" ? "Every LinkedIn design" : task[1])}</h2>
       ${swatchBar("hG")}</div><div class="designs" id="hS"></div></section>`;
-  $("#hBackT").onclick = () => { homeFam = null; renderHome(); };
   $$("#hG button").forEach(b => b.onclick = () => { homeGround = b.dataset.g; renderHome(); });
   const box = $("#hS");
   STARTERS.filter(s => homeFam === "all" || s.fam === homeFam).forEach(s => {
@@ -309,7 +410,7 @@ function homeFree(body){
   FREE.PRESETS.forEach(pr => {
     const pg = freePage(homeSize, pr.id);
     box.appendChild(designCard([pg], pr.name, `${fmt[2]} · your own layout`, () => {
-      const np = {id:uid(), name:pr.id === "empty" ? "My post" : pr.name, starter:"free", ground:homeGround, caption:"", updated:Date.now(), pages:[freePage(homeSize, pr.id)]};
+      const np = {id:uid(), name:pr.id === "empty" ? "My post" : pr.name, starter:"free", ground:homeGround, caption:"", updated:Date.now(), pages:[freePage(homeSize, pr.id)]}; np._orig = JSON.stringify(np.pages); np._origName = np.name; np._origGround = np.ground;
       POSTS.push(np); persist(); openPost(np.id);
     }));
   });
@@ -318,13 +419,14 @@ function timeAgo(d){ const s = (Date.now()-d)/1000; if(s<60) return "just now"; 
 
 /* ================= editor ================= */
 const RAIL = [["layouts","Pages","layout"],["photos","Photos","img"],["objects","Objects","cube"],["icons","Icons","star"],["uploads","Uploads","upload"]];
-function openPost(id){
-  post = POSTS.find(p => p.id === id); if(!post) return renderHome();
+function openPost(id, fromPop){
+  post = POSTS.find(p => p.id === id); if(!post){ history.replaceState(null, "", location.pathname + location.search); homeRoute(); return renderHome(); }
+  document.title = `${post.name || "Post"} · Ferry library creator`;
   act = 0; sel = null; hist = []; redo = []; base = JSON.stringify(post); view = "editor"; overview = false; q = "";
-  if(location.hash !== "#post-"+id) history.replaceState(null, "", "#post-"+id);
+  if(location.hash !== "#post-"+id){ if(fromPop) history.replaceState({lib:1}, "", "#post-"+id); else history.pushState({lib:1}, "", "#post-"+id); }
   $("#app").innerHTML = `<div id="editor">
     <header class="e-top">
-      <button class="btn ghost iconbtn" id="eBack" type="button" title="All posts" aria-label="All posts">${ic("back")}</button>
+      <button class="btn ghost" id="eBack" type="button" title="Back to the Library">${ic("back")}<span>Library</span></button>
       <input class="name" id="eName" aria-label="Post name" value="${esc(post.name)}">
       <span class="sp"></span>
       <button class="btn ghost iconbtn" id="eUndo" type="button" title="Undo (⌘Z)" aria-label="Undo">${ic("undo")}</button>
@@ -343,7 +445,7 @@ function openPost(id){
       <div class="e-foot"><span class="sp"></span><span class="note" id="eCount"></span><button class="btn sm" id="eOv" type="button">${ic("grid")}<span>See all pages</span></button></div>
     </main>
   </div>`;
-  $("#eBack").onclick = () => { flush(); renderHome(); };
+  $("#eBack").onclick = () => { flush(); saveNow(); history.replaceState(null, "", location.pathname + location.search); homeRoute(); homeCameBack = true; renderHome(); };
   $("#eName").oninput = e => { post.name = e.target.value; touch(); };
   $$(".e-rail button").forEach(b => b.onclick = () => { drawer = drawer === b.dataset.d ? null : b.dataset.d; renderDrawer(); });
   $("#eUndo").onclick = undo; $("#eRedo").onclick = redoFn;
@@ -577,6 +679,7 @@ function listCtl(p, key){
     ${arr.length < (f.max||99) ? `<button type="button" class="tb-add" data-t="li-add">${ic("plus")}Add ${esc(nn)}</button>` : `<span class="tb-l">Holds ${word(f.max)} at most</span>`}</div>`;
 }
 function issuesFor(p, s){
+  if(!p || !s) return [];
   const keys = s.kind === "cx" ? s.key.split(",") : [s.key];
   return pageIssues(p, idxOf(p.id)).filter(x => keys.includes(x.path));
 }
@@ -1150,7 +1253,7 @@ function genPrompt(g){
 function renderGen(root, opts){
   const P = window.PB_PROMPTS || [], g = P.find(x => x.key === genState.kind);
   root.innerHTML = `<section class="gen ${opts.modal?"in-modal":"h-sec"}">
-    ${opts.modal ? "" : `<div class="h-bar"><h2>Make an image with Gemini</h2></div>`}
+    ${opts.modal ? "" : `<div class="h-bar"><h2>Make an image</h2></div>`}
     <p class="note gen-lead">Pick what you need and say what it should show. We write the full prompt in Ferry’s style; you paste it into Gemini and bring the picture back here.</p>
     <h3 class="gen-step"><i>1</i>What do you need?</h3>
     <div class="gen-kinds">${P.map(x => { const it = LIBMAP[x.example]; return `<button type="button" class="gen-k" data-k="${x.key}" aria-pressed="${x.key===genState.kind}"><span class="gk-im ${x.key==="photo"?"":"obj"}" style="background-image:url('${it?esc(it.thumb):""}')"></span><b>${esc(x.title)}</b><span>${esc(x.makes)}</span></button>`; }).join("")}</div>
@@ -1214,7 +1317,7 @@ function cutBeige(url){
 function openGenModal(){
   const f = selField(), target = sel && sel.kind === "im" ? Object.assign({}, sel) : null;
   if(f && !genState.kind) genState.kind = (f.cats||[]).includes("photos") ? "photo" : (f.cats||[]).includes("icons") && !(f.cats||[]).includes("objects") ? "icon" : "object";
-  const m = modal(`<div class="m-head"><h2>Make an image with Gemini</h2><button class="btn ghost iconbtn" data-close type="button" aria-label="Close">${ic("x")}</button></div><div class="m-body" id="gm"></div>`);
+  const m = modal(`<div class="m-head"><h2>Make an image</h2><button class="btn ghost iconbtn" data-close type="button" aria-label="Close">${ic("x")}</button></div><div class="m-body" id="gm"></div>`);
   m.querySelector(".m-box").classList.add("wide");
   renderGen($("#gm", m), {modal:true, onPick: target ? id => { const p = pageById(target.pid); if(!p) return; setP(p.d, target.key, {up:id, x:50, y:45, z:1}); change(); rerender(p); sel = target; reselect(); if(drawer && drawer !== "layouts") renderDrawer(); } : null});
 }
@@ -1428,7 +1531,7 @@ function openPreview(){
       <button class="btn" id="pvCopy" type="button">${ic("copy")}<span>Copy caption</span></button></aside></div>`;
   document.body.appendChild(m);
   const track = $("#pvT", m);
-  post.pages.forEach(p => { const w = document.createElement("div"); w.className = "lip-pg"; w.innerHTML = pageHTML(p); track.appendChild(w); });
+  post.pages.forEach(p => { const w = document.createElement("div"); w.className = "lip-pg"; w.innerHTML = pageHTML(p); dropEmptyOptional(p, w); track.appendChild(w); });
   const go = i => { pvI = Math.max(0, Math.min(n-1, i)); track.style.transform = `translateX(${-pvI*100}%)`; const N = $("#pvN", m); if(N) N.textContent = `${pvI+1} / ${n}`; const L = $("#pvL", m), R = $("#pvR", m); if(L){ L.hidden = pvI === 0; R.hidden = pvI === n-1; } };
   const size = () => { const w = $("#pvM", m).clientWidth; $$(".lip-pg", track).forEach((el, i) => { const p = post.pages[i], s = w / sizeOf(p).w, pg = el.firstElementChild; pg.style.transform = `scale(${s})`; el.style.width = w+"px"; el.style.height = Math.round(sizeOf(p).h*s)+"px"; fit(pg); }); go(pvI); };
   if(n > 1){ $("#pvL", m).onclick = () => go(pvI-1); $("#pvR", m).onclick = () => go(pvI+1); }
@@ -1491,7 +1594,7 @@ async function runExport(fmt, m){
 }
 let fontCSS = null;
 async function pageCanvas(p, ratio){
-  const off = $("#off"); window.PB_STATIC = true; try{ off.innerHTML = pageHTML(p); } finally { window.PB_STATIC = false; } const node = off.firstElementChild; const S = sizeOf(p);
+  const off = $("#off"); window.PB_STATIC = true; try{ off.innerHTML = pageHTML(p); } finally { window.PB_STATIC = false; } dropEmptyOptional(p, off); const node = off.firstElementChild; const S = sizeOf(p);
   await document.fonts.ready;
   await Promise.all($$("img", node).map(i => i.decode ? i.decode().catch(()=>{}) : null));
   fit(node);
@@ -1521,7 +1624,7 @@ function rrPath(ctx, r, rad){ ctx.beginPath(); if(ctx.roundRect && rad) ctx.roun
 async function exportVideo(p, step){
   const S = sizeOf(p), W = S.w, H = S.h, FPS = 30, mv = moving(p);
   step("Getting the page ready…", .02);
-  const off = $("#off"); window.PB_STATIC = true; try{ off.innerHTML = pageHTML(p); } finally { window.PB_STATIC = false; }
+  const off = $("#off"); window.PB_STATIC = true; try{ off.innerHTML = pageHTML(p); } finally { window.PB_STATIC = false; } dropEmptyOptional(p, off);
   const node = off.firstElementChild;
   await document.fonts.ready; await Promise.all($$("img", node).map(i => i.decode ? i.decode().catch(()=>{}) : null)); fit(node);
   if(fontCSS == null){ try{ fontCSS = await htmlToImage.getFontEmbedCSS(node); }catch(e){ fontCSS = ""; } }
@@ -1665,14 +1768,21 @@ async function offer(name, blob){
 }
 function showFile(name, blob){
   const u = URL.createObjectURL(blob), img = /\.png$/.test(name);
-  modal(`<div class="m-head"><h2>${esc(name)}</h2><button class="btn ghost iconbtn" data-close type="button" aria-label="Close">${ic("x")}</button></div><div class="m-body">${img?`<img src="${u}" alt="" style="max-width:100%;max-height:60vh;display:block;margin:0 auto">`:""}<p class="note">If the download didn’t start, ${img?"right-click the image and choose Save image.":"open the post builder in its own browser tab and try again."}</p></div>`);
+  modal(`<div class="m-head"><h2>${esc(name)}</h2><button class="btn ghost iconbtn" data-close type="button" aria-label="Close">${ic("x")}</button></div><div class="m-body">${img?`<img src="${u}" alt="" style="max-width:100%;max-height:60vh;display:block;margin:0 auto">`:""}<p class="note">If the download didn’t start, ${img?"right-click the image and choose Save image.":"open the library creator in its own browser tab and try again."}</p></div>`);
 }
 
 /* ---------------- little UI helpers ---------------- */
 function modal(html){
+  const opener = document.activeElement;
   const m = document.createElement("div"); m.className = "modal"; m.innerHTML = `<div class="m-box" role="dialog" aria-modal="true">${html}</div>`;
-  m.addEventListener("click", e => { if(e.target === m || e.target.closest("[data-close]")) m.remove(); });
-  document.body.appendChild(m); const f = $("button,input,textarea", m); if(f) f.focus({preventScroll:true}); return m;
+  const close = () => { m.remove(); if(opener && opener.isConnected && opener.focus) opener.focus({preventScroll:true}); };
+  m.addEventListener("click", e => { if(e.target === m || e.target.closest("[data-close]")) close(); });
+  m.addEventListener("keydown", e => {
+    if(e.key === "Escape"){ e.preventDefault(); e.stopPropagation(); close(); }
+    if(e.key === "Tab"){ const f = $$("button:not([disabled]),input,textarea,select,a[href]", m).filter(x => x.offsetParent); if(!f.length) return; const a = f[0], z = f[f.length-1];
+      if(e.shiftKey && document.activeElement === a){ e.preventDefault(); z.focus(); } else if(!e.shiftKey && document.activeElement === z){ e.preventDefault(); a.focus(); } } });
+  const obs = new MutationObserver(() => { if(!m.isConnected){ obs.disconnect(); if(opener && opener.isConnected && document.activeElement === document.body) opener.focus({preventScroll:true}); } }); obs.observe(document.body, {childList:true});
+  document.body.appendChild(m); const f = $("[data-close],button,input,textarea", m); if(f) f.focus({preventScroll:true}); return m;
 }
 function confirmBox(title, text, ok, fn){
   const m = modal(`<div class="m-head"><h2>${esc(title)}</h2></div><div class="m-body"><p style="margin:0">${esc(text)}</p></div><div class="m-foot"><button class="btn" data-close type="button">Cancel</button><button class="btn primary" type="button" id="cOk">${esc(ok)}</button></div>`);
@@ -1692,7 +1802,7 @@ async function boot(){
   await Promise.all(["400 20px 'Ferry Slab'","300 20px 'Ferry Slab'","400 20px 'Ferry Slab Text'","300 20px 'Ferry Slab Text'","500 20px 'Ferry Mono'"].map(f => document.fonts.load(f).catch(()=>{})));
   if(location.hash === "#sheet") return renderSheet();
   const h = location.hash.match(/^#post-(\w+)/);
-  if(h && POSTS.find(p => p.id === h[1])) openPost(h[1]); else renderHome();
+  if(h && POSTS.find(p => p.id === h[1])) openPost(h[1], true); else { if(h) history.replaceState(null, "", location.pathname + location.search); homeRoute(); renderHome(); }
 }
 /* QA: #sheet renders every layout of every template at 1/3, in one ground (?g=sage) */
 function renderSheet(){

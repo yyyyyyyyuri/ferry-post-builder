@@ -315,31 +315,61 @@ def({id:"next", name:"Next steps", group:"The close", variants:[{k:"close",name:
       + `<div class="a card" style="left:${X(8)}px;bottom:66px;width:${WC(4)}px;padding:34px">${C("rep", CTX.rep.name, "h3")}${C("rep", CTX.rep.role, "sm", "margin-top:4px;color:var(--mu)")}${C("rep", CTX.rep.email, "bm", "margin-top:24px")}${C("rep", "deployferry.io", "bm", "margin-top:6px")}</div>`;
   }});
 
-/* One-pager */
-def({id:"onepager", name:"One-pager", group:"Open", variants:[{k:"three",name:"Three columns",g:"canvas"}],
-  lists:{heard:{min:2,max:3,blank:{num:"[0]",unit:"[what it counts]",text:"[One line that backs it up.]"}}},
-  data:(c) => ({title: c.sample ? "Fewer nuisance alarms at Northgate." : `[What changes for ${c.S}, in a few words.]`,
-    sub: c.sample ? "How Ferry would find the alarms Unit 3 has learned to live with, and fix them with your engineers." : "[One line on what Ferry proposes, in plain words.]",
-    heardTitle:"What we heard", doTitle:"What Ferry would do", startTitle:"How we start",
-    heard: c.sample ? [{num:"400",unit:"alarms a shift",text:"Most repeat within the hour and need no action."},{num:"3",unit:"days per alarm",text:"The time it takes an engineer to trace one by hand."},{num:"1,240",unit:"tags changed since 2009",text:"The drawings no longer match the plant."}]
-      : [1,2,3].map(() => ({num:"[0]",unit:"[what it counts]",text:"[One line that backs it up.]"})),
-    do:[{title:"Read the record",text:"Control code, alarm history, procedures and drawings, read together.",img:{id:"deck/obj-controller"}},{title:"Trace the finding",text:"Every conclusion tied to the interlock, tag and procedure it came from.",img:{id:"deck/obj-ledger"}},{title:"Hand it to the team",text:"Change proposals your engineers approve, through your management of change.",img:{id:"deck/obj-valve"}}],
-    poc:"Proof of Concept", pocLine:`{Nw} weeks on ${c.U}. Read-only: nothing on site changes until your engineers approve it.`, fee: c.sample ? "£48,000 fixed fee" : "[£ fixed fee]", gate:"Go / no-go at week {N}",
-    fine: c.sample ? "All names and figures on this page are samples." : "Figures as shared by [Name], [Role], on [date]."}),
+/* One-pager: A4 portrait, 1080 x 1528. Content from Ferry's EMS 2026 one-page brochure, set to the brand rules:
+   an ink band for the promise, stone for Mainframe and the proof, sage to close. No eyebrows except Data, Workflows and Agents. */
+const PW = 1080, PH = 1528;
+def({id:"onepager", name:"One-pager", group:"Open", size:"portrait", variants:[{k:"brochure",name:"Brochure",g:"canvas"}],
+  lists:{inputs:{min:1,max:4,blank:{t:"[Source]"}}, outputs:{min:1,max:6,blank:{t:"[Team]"}}, cases:{min:2,max:3,blank:{label:"[Customer]",title:"[What changed, in a few words.]",text:"[Two sentences: the operation, what Ferry does there, and the result.]",img:null}}},
+  data:(c) => ({
+    context:"Applied AI for industrial operations",
+    title:"We are building the future of autonomous operations.",
+    sub:"Ferry brings frontier intelligence into the physical world, expanding what industrial teams can understand, decide and achieve.",
+    hero:{id:"deck/ems-hero"},
+    mfHead:"Mainframe brings data, workflows and AI together in one platform.",
+    cols:[{label:"Data",title:"Your data becomes understanding.",text:"Integrate disparate data sources into one unified contextual layer.",img:{id:"icons/bar-blocks"}},
+      {label:"Workflows",title:"Your workflows become capability.",text:"Bring frontier intelligence into the flow of work, built for your processes.",img:{id:"icons/magnifier"}},
+      {label:"Agents",title:"Your intelligence becomes advantage.",text:"Cross-department agents work from the frontline to the planning office, optimising decisions in real time.",img:{id:"icons/monitor-trend"}}],
+    flowHead:"Intelligence that works alongside your teams.",
+    inputs:[{t:"Control systems"},{t:"Historian"},{t:"Business systems"}], core:"Mainframe OS", coreImg:{id:"deck/ems-mf"},
+    outputs:[{t:"Process engineering"},{t:"Frontline teams"},{t:"Maintenance and reliability"},{t:"Continuous improvement"},{t:"Production planning"}],
+    casesHead:"Where Ferry already runs.",
+    cases:[{label:"Global agrifeed",title:"Level operations across 20+ mills.",text:"Demand forecasting levels production across 20+ North American mills, all based on biometric feeding data from 20M+ chickens.",img:{id:"deck/ems-chicken"}},
+      {label:"Top 3 global CPG",title:"Sharper changeovers and troubleshooting.",text:"Ferry optimises changeovers and guides frontline troubleshooting across hundreds of toothpaste SKUs, with 135+ unique set point changes.",img:{id:"deck/ems-conveyor"}},
+      {label:"Largest private bottler",title:"A global command centre.",text:"The largest private bottler runs Ferry as a frontline co-pilot, finding faults in real time and improving its response to raise OEE.",img:{id:"deck/ems-bottles"}}],
+    closeHead:"Let’s talk about your process.", site:"deployferry.io"}),
   num:false,
   render(d){
-    const col = (x, w, inner) => `<div class="a col" style="left:${x}px;top:420px;width:${w}px;height:${CB-420}px">${inner}</div>`;
-    return logos(56) + `<div class="a labS" style="right:${M}px;top:66px;color:var(--mu)">${C("client", CTX.doc + " · " + CTX.month)}</div>`
-      + `<div class="a" style="left:${M}px;top:150px;width:${WC(9)}px">${T("title", d.title, "h1")}${T("sub", d.sub, "lead", "margin-top:16px;color:var(--mu);max-width:"+WC(8)+"px")}</div>`
-      + col(M, WC(4), T("heardTitle", d.heardTitle, "h3") + LI("heard", d.heard, (p,i,k) => `<div style="display:flex;align-items:baseline;gap:14px">${T(k+".num", p.num, "figS")}${T(k+".unit", p.unit, "labS", "color:var(--mark)")}</div>${T(k+".text", p.text, "sm", "margin-top:6px;color:var(--mu)")}`, "stack", "flex:1;justify-content:space-around;margin-top:14px"))
-      + col(X(4), WC(4), T("doTitle", d.doTitle, "h3") + LI("do", d.do, (p,i,k) => `<div style="display:flex;gap:20px;align-items:center">${IM(k+".img", p.img, "position:relative;width:110px;height:96px;flex:none;background:none", {fit:"contain"})}<div style="flex:1">${T(k+".title", p.title, "h4")}${T(k+".text", p.text, "sm", "margin-top:6px;color:var(--mu)")}</div></div>`, "stack", "flex:1;justify-content:space-around;margin-top:14px"))
-      + col(X(8), WC(4), `<div class="card sage" style="flex:1;padding:32px;display:flex;flex-direction:column">${T("startTitle", d.startTitle, "labS", "color:var(--osm)")}${T("poc", d.poc, "h2", "margin-top:14px")}${T("pocLine", d.pocLine, "sm", "margin-top:12px")}${T("fee", d.fee, "h4", "margin-top:22px")}<div class="lab" style="display:flex;align-items:center;gap:12px;margin-top:14px">${diamond()}${T("gate", d.gate, "")}</div>${spacer}${C("rep", CTX.rep.name, "h4")}${C("rep", CTX.rep.role, "sm", "margin-top:2px;color:var(--osm)")}${C("rep", CTX.rep.email, "bm", "margin-top:12px")}</div>`)
-      + foot({fine:d.fine, num:false});
+    const m = 66, cw = PW - 2*m, band = 440;
+    const chip = (k, t) => `<div class="t labS" data-k="${k}" style="padding:7px 11px;border-radius:4px;background:#ece9e4;white-space:nowrap">${esc(tok(t))}</div>`;
+    const arrow = `<svg width="30" height="14" viewBox="0 0 30 14" style="flex:none;color:#615e5e" aria-hidden="true"><path d="M1 7h26M21 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+    const flow = `<div class="card" style="background:#ffffff;padding:20px 24px 22px">${T("flowHead", d.flowHead, "", "font:500 20px/1.2 FT,serif")}
+          <div style="display:flex;align-items:center;gap:12px;margin-top:14px">
+            ${LI("inputs", d.inputs, (p,i,k) => chip(k+".t", p.t), "stack", "gap:6px;flex:none")}
+            ${arrow}
+            <div style="flex:none;width:124px;height:84px;border-radius:4px;background:#2b2c30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">${IM("coreImg", d.coreImg, "position:relative;width:36px;height:38px;background:none", {fit:"contain"})}${T("core", d.core, "labS", "color:#fcfcf4")}</div>
+            ${arrow}
+            ${LI("outputs", d.outputs, (p,i,k) => chip(k+".t", p.t), "", "display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0")}
+          </div></div>`;
+    const cols = LI("cols", d.cols, (p,i,k) => `${IM(k+".img", p.img, "position:relative;width:80px;height:64px;background:none", {fit:"contain"})}${T(k+".label", p.label, "labS", "margin-top:14px;color:var(--mark)")}${T(k+".title", p.title, "h4", "margin-top:6px")}${T(k+".text", p.text, "xs", "margin-top:8px;color:var(--mu);font-size:16px")}`, "rowN", "grid-template-columns:repeat(3,1fr);gap:36px");
+    const cases = LI("cases", d.cases, (p,i,k) => `${IM(k+".img", p.img, "position:relative;width:84px;height:72px;background:none", {fit:"contain"})}${T(k+".label", p.label, "labS", "margin-top:12px;color:var(--mark)")}${T(k+".title", p.title, "", "margin-top:6px;font:500 20px/1.2 FT,serif")}${T(k+".text", p.text, "xs", "margin-top:8px;color:var(--mu);font-size:16px")}`, "rowN", `grid-template-columns:repeat(${d.cases.length},1fr);gap:30px`);
+    return `<div class="a" style="left:0;top:0;width:${PW}px;height:${band}px;background:#2b2c30"></div>`
+      + `<div class="a logo" style="left:${m}px;top:58px;width:128px;color:#fcfcf4">${window.DK_LOGO||""}</div>`
+      + `<div class="a" style="right:${m}px;top:40px;display:flex;align-items:center;gap:16px;max-width:520px">${C("client", "Prepared for " + CTX.client.name, "labS", "color:#d0cac4;text-align:right")}${CTX.client.logo || CTX.sample ? `<div style="flex:none;background:#fcfcf4;border-radius:4px;padding:12px 18px;display:flex;align-items:center;min-height:62px">${clientLogo(36)}</div>` : ""}</div>`
+      + `<div class="a" style="left:${m}px;top:132px;width:640px">${T("title", d.title, "h1", "color:#fcfcf4;font-size:52px;line-height:1.06")}${T("sub", d.sub, "body", "margin-top:20px;color:#d0cac4;font-size:19px")}</div>`
+      + IM("hero", d.hero, `right:${m}px;top:132px;width:250px;height:280px;background:none`, {fit:"contain"})
+      + `<div class="a col" style="left:${m}px;top:${band + 40}px;width:${cw}px;height:${PH - 118 - band - 40 - 26}px;justify-content:space-between">
+          <div>${T("mfHead", d.mfHead, "h2", "max-width:800px")}<div style="margin-top:26px">${cols}</div></div>
+          ${flow}
+          <div>${T("casesHead", d.casesHead, "h3")}<div style="margin-top:20px">${cases}</div></div>
+        </div>`
+      + `<div class="a" style="left:0;top:${PH-118}px;width:${PW}px;height:118px;background:#a9b9a2"></div>`
+      + `<div class="a" style="left:${m}px;top:${PH-94}px;width:${cw - 260}px">${T("closeHead", d.closeHead, "h3")}<div class="sm" style="margin-top:6px;color:#41503a">${C("rep", `${CTX.rep.name}, ${CTX.rep.role.replace(/, Ferry$/, "")} · ${CTX.rep.email}`, "")}</div></div>`
+      + `<div class="a" style="right:${m}px;top:${PH-62}px;text-align:right">${T("site", d.site, "lab", "color:#2b2c30")}</div>`;
   }});
 
 /* ---------- collaterals ---------- */
 const KINDS = [
-  {id:"onepager", name:"One-pager", doc:"One-pager", about:"One page to leave behind after a first call.", pages:[["onepager","three"]]},
+  {id:"onepager", name:"One-pager", doc:"One-pager", about:"One page to leave behind after a first call.", pages:[["onepager","brochure"]]},
   {id:"intro", name:"Introduction deck", doc:"Introduction", about:"Five pages: their problem, what Ferry does, the proof and what happens next.", pages:[["cover","bleed"],["problem","list"],["what","cards"],["proof","sage"],["next","close"]]},
   {id:"proposal", name:"Proof of Concept proposal", doc:"Proposal", about:"The full proposal: scope, timeline, measures, fees, data and terms.", pages:[["cover","bleed"],["problem","list"],["what","cards"],["how","light"],["approach","steps"],["scope","table"],["plan","gantt"],["roadmap","stages"],["success","tiles"],["team","portraits"],["fees","table"],["data","table"],["terms","columns"],["next","close"]]},
   {id:"case", name:"Case study", doc:"Case study", about:"A customer story in four pages, told the way the case study pages tell it.", pages:[["case","opener"],["case","read"],["case","quote"],["proof","photo"]]}
@@ -347,7 +377,8 @@ const KINDS = [
 
 function render(page, ctx){
   CTX = ctx; const P = PAGES[page.t]; const v = (P.variants.find(x => x.k === page.v) || P.variants[0]);
-  return `<div class="pg g-${v.g}" data-t="${page.t}">${P.render(page.d, v.k)}</div>`;
+  return `<div class="pg g-${v.g}${P.size === "portrait" ? " portrait" : ""}" data-t="${page.t}">${P.render(page.d, v.k)}</div>`;
 }
-window.DECK = {tok, PAGES, KINDS, render, W, H, esc};
+const dims = page => PAGES[page.t] && PAGES[page.t].size === "portrait" ? {w:1080, h:1528, portrait:true} : {w:W, h:H, portrait:false};
+window.DECK = {tok, dims, PAGES, KINDS, render, W, H, esc};
 })();

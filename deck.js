@@ -1,7 +1,7 @@
 /* Ferry sales decks: one-pagers, decks and proposals for one client, editable in place, downloaded as PowerPoint or PDF.
    Client details come in as text the person's own AI writes from their notes. Nothing leaves this browser. */
 (function(){
-const {PAGES, KINDS, render, W, H, esc} = window.DECK;
+const {PAGES, KINDS, render, W, H, esc, dims} = window.DECK;
 const $ = (s, r) => (r||document).querySelector(s), $$ = (s, r) => [...(r||document).querySelectorAll(s)];
 const KEY = "ferry-decks-v1", ME = "ferry-deck-me";
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -17,6 +17,7 @@ const DECK_LIB = [
   ["deck/cover-depot","Depot, trucks and conveyors","illustrations"],["deck/cover-silos","Silos and conveyor","illustrations"],["deck/case-machine","Machine cutaway","illustrations"],
   ["deck/obj-controller","Controller","objects"],["deck/obj-ledger","Ledger","objects"],["deck/obj-valve","Valve cutaway","objects"],["deck/obj-gauge","Gauge","objects"],["deck/obj-bell","Alarm bell","objects"],["deck/obj-roll","Drawing roll","objects"],
   ["deck/photo-gantry","Engineer on a gantry","photos"],["deck/photo-control-room","Control room","photos"],["deck/photo-machine-shop","Machine shop","photos"],
+  ["deck/ems-hero","Mainframe","illustrations"],["deck/ems-mf","Mainframe, small","illustrations"],["deck/ems-chicken","Feed mill","illustrations"],["deck/ems-conveyor","Packing line","illustrations"],["deck/ems-bottles","Bottles","illustrations"],
   ["deck/team-1","Portrait 1","portraits"],["deck/team-2","Portrait 2","portraits"],["deck/team-3","Portrait 3","portraits"],["deck/team-4","Portrait 4","portraits"]
 ].map(([id,name,cat]) => ({id, name, cat, src:`lib/${id}.webp`, thumb:`lib/${id}-t.webp`}));
 let LIB = [], LIBMAP = {};
@@ -25,15 +26,19 @@ let LIB = [], LIBMAP = {};
 let DECKS = []; try{ DECKS = JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ DECKS = []; }
 let me = {name:"", role:"", email:""}; try{ me = Object.assign(me, JSON.parse(localStorage.getItem(ME)) || {}); }catch(e){}
 let deck = null, view = "home";
-function persist(){
-  if(deck) deck.updated = Date.now();
+function persist(keepTime){
+  if(deck && !keepTime) deck.updated = Date.now();
   try{ localStorage.setItem(KEY, JSON.stringify(DECKS)); return true; }
   catch(e){ toast("This browser has run out of room. Use smaller pictures, or delete decks you no longer need."); return false; }
 }
 let saveT = 0; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => { persist(); savedNote(); }, 250); };
-const flush = () => { if(saveT){ clearTimeout(saveT); saveT = 0; } if(deck) persist(); };
-addEventListener("beforeunload", flush); document.addEventListener("visibilitychange", () => { if(document.hidden) flush(); });
-function savedNote(){ const n = $("#eSaved"); if(n){ n.textContent = "Saved in this browser"; n.classList.add("on"); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove("on"), 1800); } }
+const flush = () => { const pending = !!saveT; if(saveT){ clearTimeout(saveT); saveT = 0; } if(deck) persist(!pending); };
+addEventListener("beforeunload", flush);
+document.title = "Ferry library creator"; document.addEventListener("visibilitychange", () => { if(document.hidden) flush(); });
+let thumbSaveT = 0;
+async function saveThumb(){ clearTimeout(thumbSaveT); if(!deck || !window.htmlToImage) return; const el = $(".pitem .thumb"); if(!el) return;
+  try{ deck.thumb = await htmlToImage.toJpeg(el, {quality:.8, pixelRatio:1.4}); persist(true); }catch(e){} }
+function savedNote(){ clearTimeout(thumbSaveT); thumbSaveT = setTimeout(saveThumb, 4000); const n = $("#eSaved"); if(n){ n.textContent = "Saved in this browser"; n.classList.add("on"); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove("on"), 1800); } }
 /* undo: a snapshot before each change to the structure of the deck */
 let UNDO = [];
 function snap(){ if(!deck) return; UNDO.push(state()); REDO = []; if(UNDO.length > 60) UNDO.shift(); }
@@ -70,7 +75,7 @@ function newPage(t, v, c, sample, kind){
 }
 function pageHTML(d, p, i){ return render(p, ctxFor(d, i)); }
 function thumb(d, p, i, w){
-  const s = w / W, el = document.createElement("div"); el.className = "thumb"; el.setAttribute("aria-hidden", "true"); el.style.width = w + "px"; el.style.height = Math.round(H*s) + "px";
+  const D = dims(p), bh = Math.round(w * H / W), s = D.portrait ? bh / D.h : w / W, el = document.createElement("div"); el.className = "thumb"; el.setAttribute("aria-hidden", "true"); el.style.width = Math.round(D.w*s) + "px"; el.style.height = Math.round(D.h*s) + "px";
   el.innerHTML = pageHTML(d, p, i); el.firstElementChild.style.transform = `scale(${s})`; return el;
 }
 function toast(msg, act, fn, ms){
@@ -80,7 +85,7 @@ function toast(msg, act, fn, ms){
   document.body.prepend(t); setTimeout(() => t.remove(), ms || 8000);
 }
 function modal(html, cls){
-  const opener = document.activeElement;
+  const opener = document.activeElement; $$(".toast").forEach(t => t.remove());
   const s = document.createElement("div"); s.className = "scrim"; s.innerHTML = `<div class="modal ${cls||""}" role="dialog" aria-modal="true">${html}</div>`;
   document.body.appendChild(s);
   const close = () => { s.remove(); document.removeEventListener("keydown", onk); if(opener && opener.isConnected && opener.focus) opener.focus(); };
@@ -133,43 +138,14 @@ function setLength(d, n){
 function setFixes(d, n){ n = Math.max(1, Math.min(20, Math.round(+n) || 5)); if(n === (+d.fixes||5)) return false; d.fixes = n; return true; }
 
 /* ---------- home ---------- */
-function renderHome(){
-  flush(); view = "home"; deck = null; if(location.hash) history.replaceState(null, "", location.pathname);
-  const drafts = DECKS.slice().sort((a,b) => b.updated - a.updated);
-  $("#app").innerHTML = `<div class="wrap"><div class="h-wrap">
-    <nav class="h-nav"><span class="logo-ui">${window.DK_LOGO_UI||""}</span><span class="sp"></span><a class="btn ghost" href="index.html">${ic("back")}<span>LinkedIn posts</span></a></nav>
-    <header class="h-top"><h1>What are you sending?</h1>
-      <p>A one-pager, a deck or a full proposal for one client. Bring in what you know about them with your own AI, change anything on the page, then download it for PowerPoint or as a PDF.</p></header>
-    ${drafts.length ? `<section class="h-sec"><h2>Carry on</h2><p class="note" style="margin:-12px 0 14px">Saved in this browser only.</p><div class="drafts" id="hD"></div></section>` : ""}
-    <section class="h-sec"><h2>Start something new</h2><div class="kinds" id="hK"></div></section>
-  </div></div>`;
-  const kb = $("#hK");
-  KINDS.forEach(k => {
-    const sample = makeDeck(k.id, {name:"Northgate Chemicals", short:"Northgate", unit:"Unit 3"}, true);
-    const b = document.createElement("button"); b.type = "button"; b.className = "kind"; b.setAttribute("aria-label", `${k.name}, ${k.pages.length === 1 ? "1 page" : k.pages.length + " pages"}`);
-    const art = document.createElement("div"); art.className = "k-art";
-    sample.pages.slice(0, 3).reverse().forEach((p, j, arr) => { const t = thumb(sample, p, sample.pages.indexOf(p), 230); t.style.setProperty("--k", arr.length-1-j); art.appendChild(t); });
-    b.appendChild(art);
-    b.insertAdjacentHTML("beforeend", `<div><b>${esc(k.name)}</b><span>${k.pages.length === 1 ? "1 page" : k.pages.length + " pages"} · ${esc(k.about)}</span></div>`);
-    b.onclick = () => renderSetup(k.id); kb.appendChild(b);
-  });
-  const hd = $("#hD");
-  if(hd) drafts.forEach(d => {
-    const w = document.createElement("div"); w.className = "draft";
-    const b = document.createElement("button"); b.type = "button"; b.className = "draft-b";
-    b.appendChild(thumb(d, d.pages[0], 0, 120));
-    b.insertAdjacentHTML("beforeend", `<div><b>${esc(d.name)}</b><span>${esc(kindOf(d).name)} · ${d.pages.length} ${d.pages.length === 1 ? "page" : "pages"} · ${esc(ago(d.updated))}</span></div>`);
-    b.setAttribute("aria-label", `${d.name}, ${kindOf(d).name}, ${ago(d.updated)}`);
-    b.onclick = () => openDeck(d.id);
-    const tools = document.createElement("div"); tools.className = "dtools";
-    const cp = document.createElement("button"); cp.type = "button"; cp.className = "del"; cp.title = "Make a copy"; cp.setAttribute("aria-label", "Make a copy of " + d.name); cp.innerHTML = ic("copy");
-    cp.onclick = () => { const c = copyDeck(d); renderHome(); const f = $(".draft-b"); if(f) f.focus(); toast(`Made “${c.name}”. It’s first under Carry on.`); };
-    const del = document.createElement("button"); del.type = "button"; del.className = "del"; del.title = "Delete"; del.setAttribute("aria-label", "Delete " + d.name); del.innerHTML = ic("trash");
-    del.onclick = () => confirmBox(`Delete “${d.name}”?`, "It’s removed from this browser.", "Delete", () => { const at = DECKS.indexOf(d); DECKS = DECKS.filter(x => x.id !== d.id); persist(); renderHome(); toast(`Deleted “${d.name}”.`, "Undo", () => { DECKS.splice(at, 0, d); persist(); renderHome(); }, 9000); });
-    tools.append(cp, del); w.append(b, tools); hd.appendChild(w);
-  });
+addEventListener("pagehide", () => clearTimeout(window.__backT));
+function renderHome(missing){
+  flush();
+  const fromLib = document.referrer && new URL(document.referrer).origin === location.origin && /\/(index\.html)?$/.test(new URL(document.referrer).pathname);
+  if(!missing && fromLib && history.length > 1){ history.back(); window.__backT = setTimeout(() => { location.href = "index.html"; }, 700); return; }
+  
+  location.replace("index.html" + (missing ? "#missing" : ""));
 }
-
 function ago(t){ const m = Math.round((Date.now() - (t||0)) / 60000); if(m < 1) return "edited just now"; if(m < 60) return `edited ${m} min ago`; const h = Math.round(m/60); if(h < 24) return `edited ${h} h ago`; const d = new Date(t); return `edited ${d.getDate()} ${MONTHS[d.getMonth()].slice(0,3)}`; }
 function copyDeck(d){ const c = clone(d); c.id = uid(); c.name = d.name.replace(/( \(copy\))?$/, " (copy)"); c.updated = Date.now(); DECKS.push(c); persist(); return c; }
 /* ---------- making a deck ---------- */
@@ -189,7 +165,6 @@ function applyInfo(d, info){
   const heard = met.who || met.role || met.date ? `What we heard from ${pick(met,"who")||"[Name]"}, ${pick(met,"role")||"[Role]"}, on ${pick(met,"date")||"[date]"}.` : null;
   d.pages.forEach(p => {
     if(p.t === "cover" || p.t === "onepager"){ set(p, "title", cov.title); set(p, "sub", cov.sub); }
-    if(p.t === "onepager" && points.length) p.d.heard = points.slice(0, 3).map(x => ({num:x.num, unit:x.unit, text:x.text}));
     if(p.t === "problem"){ set(p, "head", pr.head); if(heard) p.d.sub = heard; if(points.length >= 2) p.d.points = points; set(p, "quote", pr.quote && `“${String(pr.quote).replace(/^["“]|["”]$/g,"")}”`); set(p, "quoteBy", pr.quoteBy); set(p, "fine", pr.source && "Source: " + String(pr.source).replace(/^source:\s*/i, "")); }
     if(p.t === "success" && (info.measures||[]).length >= 2) p.d.kpis = info.measures.slice(0, 5).map(m => ({name:pick(m,"name")||"[Measure]", base:pick(m,"today")||pick(m,"base")||"[Today]", target:pick(m,"target")||"[Target]", unit:pick(m,"unit")||"[unit]", line:pick(m,"why")||pick(m,"line")||"[What it shows]", how:pick(m,"how")||"[How it is measured]", owner:pick(m,"owner")||"[Owner]"}));
     if(p.t === "data" && (info.sources||[]).length >= 2) p.d.rows = info.sources.slice(0, 9).map(s => ({source:pick(s,"source")||"[Source]", format:pick(s,"format")||"[Format]", owner:pick(s,"owner")||"[Owner]", when:pick(s,"by")||"Week 1"}));
@@ -201,7 +176,7 @@ function applyInfo(d, info){
   const fx = parseInt(String(poc.fixes||"").replace(/[^0-9]/g, ""), 10); if(fx >= 1 && fx <= 20) setFixes(d, fx);
   const pays = (Array.isArray(poc.payment) ? poc.payment : []).filter(x => x && has(x.amount) && !BRK.test(x.amount));
   if(pays.length) d.pages.forEach(p => { if(p.t === "fees") p.d.pay = pays.slice(0, 3).map(x => ({when:pick(x,"when")||"[When]", amount:pick(x,"amount")})).concat(p.d.pay.filter(x => /deployment/i.test(x.when)).slice(0,1)); });
-  if(fee && !BRK.test(fee)) d.pages.forEach(p => { if(p.t === "fees" && p.d.rows && p.d.rows[0]) p.d.rows[0].fee = fee; if(p.t === "onepager") p.d.fee = fee + " fixed fee"; });
+  if(fee && !BRK.test(fee)) d.pages.forEach(p => { if(p.t === "fees" && p.d.rows && p.d.rows[0]) p.d.rows[0].fee = fee; });
   const left = [];
   if(typeof poc.payment === "string" && has(poc.payment) && !BRK.test(poc.payment)) left.push("Payment: " + pick(poc, "payment"));
   (Array.isArray(info.other) ? info.other : info.other ? [info.other] : []).forEach(x => { if(has(x) && !BRK.test(x)) left.push(undash(String(x).trim())); });
@@ -246,11 +221,11 @@ My notes:
 let setupState = null;
 function renderSetup(kindId){
   view = "setup";
-  const k = KINDS.find(x => x.id === kindId);
+  const k = KINDS.find(x => x.id === kindId); document.title = `New ${lowerName(k)} · Ferry library creator`;
   setupState = setupState && setupState.kind === kindId ? setupState : {kind:kindId, way:"ai", reply:"", client:{name:"", short:"", unit:""}, date:today()};
   const S = setupState;
   $("#app").innerHTML = `<div class="wrap"><div class="h-wrap setup">
-    <nav class="h-nav"><button class="btn ghost" id="sBack" type="button">${ic("back")}<span>All decks</span></button></nav>
+    <nav class="h-nav"><button class="btn ghost" id="sBack" type="button">${ic("back")}<span>Library</span></button></nav>
     <h1>New ${esc(lowerName(k))}</h1><p class="lede">${esc(k.about)}</p>
     <div class="box"><h2>Who is it for?</h2>
       <div class="fields">
@@ -325,11 +300,11 @@ function renderSetup(kindId){
 
 /* ---------- editor ---------- */
 let sel = 0, scale = .6;
-function openDeck(id){ deck = DECKS.find(d => d.id === id); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; history.replaceState(null, "", "#" + deck.id); renderEditor(); }
+function openDeck(id){ deck = DECKS.find(d => d.id === id); setTimeout(() => { if(deck && !deck.thumb) saveThumb(); }, 1500); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; history.replaceState(null, "", "#" + deck.id); renderEditor(); }
 function renderEditor(){
-  const k = kindOf(deck);
+  const k = kindOf(deck); document.title = `${deck.name} · Ferry library creator`;
   $("#app").innerHTML = `<div id="editor">
-    <header class="e-top"><button class="btn ghost iconbtn" id="eBack" type="button" title="All decks" aria-label="All decks">${ic("back")}</button>
+    <header class="e-top"><button class="btn ghost" id="eBack" type="button" title="Back to the Library">${ic("back")}<span class="lbl2">Library</span></button>
       <button class="btn ghost iconbtn" id="eSide" type="button" title="Pages" aria-label="Show the pages">${ic("pages")}</button>
       <input class="name" id="eName" value="${esc(deck.name)}" aria-label="Name of this ${esc(lowerName(k))}">
       <span class="saved" id="eSaved" aria-live="polite"></span>
@@ -342,7 +317,7 @@ function renderEditor(){
     <main class="e-main" id="em"></main></div>`;
   $("#eSide").onclick = () => $("#editor").classList.toggle("side");
   $("#eCopy").onclick = () => { flush(); const c = copyDeck(deck); openDeck(c.id); toast(`This is a copy: “${c.name}”. The original is unchanged.`); };
-  $("#eBack").onclick = () => { persist(); renderHome(); };
+  $("#eBack").onclick = async () => { flush(); await saveThumb(); renderHome(); };
   $("#eName").oninput = e => { deck.name = e.target.value; saveSoon(); };
   $("#eWho").onclick = () => clientPanel();
   $("#eAdd").onclick = () => addPage();
@@ -377,7 +352,7 @@ function drawList(){
 function markSel(){ $$(".pitem").forEach((b,i) => b.setAttribute("aria-current", i === sel)); $$(".pw").forEach((p,i) => p.classList.toggle("sel", i === sel)); }
 function goPage(i, focusKey){ sel = i; markSel(); const pw = $$(".pw")[i]; if(pw) pw.scrollIntoView({block:"start", behavior:"smooth"}); if(focusKey) setTimeout(() => focusText(i, focusKey), 350); }
 function pageBlock(p, i){
-  const P = PAGES[p.t], pw = document.createElement("section"); pw.className = "pw"; pw.style.width = Math.round(W*scale) + "px"; pw.dataset.i = i;
+  const P = PAGES[p.t], pw = document.createElement("section"); pw.className = "pw"; const D = dims(p); pw.style.width = Math.round(Math.max(D.w, 900)*scale) + "px"; pw.dataset.i = i;
   const vs = P.variants.length > 1 ? `<span class="seg" role="group" aria-label="Layout">${P.variants.map(v => `<button type="button" data-v="${v.k}" aria-pressed="${v.k===p.v}">${esc(v.name)}</button>`).join("")}</span>` : "";
   const extra = p.t === "plan" ? `<label class="wk">Weeks <input type="number" min="2" max="16" value="${+deck.weeks||6}" aria-label="Length of the Proof of Concept, in weeks"></label><button class="btn sm" data-a="mark" type="button">${ic("plus")}<span>Decision</span></button>` : "";
   pw.innerHTML = `<div class="ptools"><span class="lbl"><em>${i+1}</em>${esc(P.name)}</span>${vs}${extra}<span class="lslot" aria-live="polite"></span><span class="sp"></span>
@@ -385,7 +360,7 @@ function pageBlock(p, i){
     <button class="btn sm ghost iconbtn" data-a="down" type="button" title="Move down" aria-label="Move page down" ${i===deck.pages.length-1?"disabled":""}>${ic("down")}</button>
     <button class="btn sm ghost iconbtn" data-a="dup" type="button" title="Duplicate" aria-label="Duplicate page">${ic("copy")}</button>
     <button class="btn sm ghost iconbtn" data-a="del" type="button" title="Delete" aria-label="Delete page" ${deck.pages.length===1?"disabled":""}>${ic("trash")}</button></div>
-    <div class="pframe ed" style="width:${Math.round(W*scale)}px;height:${Math.round(H*scale)}px"></div><div class="pwarn" hidden></div>`;
+    <div class="pframe ed" style="width:${Math.round(D.w*scale)}px;height:${Math.round(D.h*scale)}px"></div><div class="pwarn" hidden></div>`;
   $$(".seg button", pw).forEach(b => b.onclick = () => { if(p.v === b.dataset.v) return; snap(); p.v = b.dataset.v; persist(); redrawPage(i); drawThumb(i); runChecks(); });
   const wk = $(".wk input", pw); if(wk){ const commit = () => { const before = state(); if(setLength(deck, wk.value)){ UNDO.push(before); REDO = []; persist(); drawAll(); goPage(i); toast(`The Proof of Concept is now ${deck.weeks} weeks on every page that mentions it. Text you typed yourself stays as you wrote it.`, "Undo", undo, 12000); } else wk.value = deck.weeks || 6; };
     wk.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); commit(); } }); wk.addEventListener("blur", commit); }
@@ -608,7 +583,7 @@ function runChecks(){
   CHECKS.sort((a,b) => a.o - b.o);
   const el = $("#eCheck"); if(!el) return;
   const n = CHECKS.length;
-  el.innerHTML = n ? `<button class="pill warn" id="ck" type="button" data-n="${n}" aria-label="${n} to check" title="Go to the next thing to check">${ic("warn")}<span>${n} to check</span></button>` : `<span class="pill ok">${ic("check")}<span>Nothing left to check</span></span>`;
+  el.innerHTML = n ? `<button class="pill warn" id="ck" type="button" data-n="${n}" aria-label="${n} to finish" title="Take me to the next thing to finish">${ic("warn")}<span>${n} to finish</span></button>` : `<span class="pill ok">${ic("check")}<span>Ready to send</span></span>`;
   const ck = $("#ck"); if(ck) ck.onclick = nextCheck;
 }
 function nextCheck(){
@@ -627,7 +602,7 @@ function guard(fn){
   runChecks(); const n = CHECKS.length; if(!n) return fn();
   const cnt = k => CHECKS.filter(c => c.kind === k).length, pl = (x, one, many) => `${x} ${x === 1 ? one : many}`;
   const lines = [[cnt("brk") + cnt("stray"), "placeholder in [brackets]", "placeholders in [brackets]"], [cnt("pic"), "placeholder picture", "placeholder pictures"], [cnt("dash"), "dash used as punctuation", "dashes used as punctuation"], [cnt("stop"), "double full stop", "double full stops"], [cnt("over"), "page with more than fits", "pages with more than fits"], [cnt("logo"), "missing client logo", "missing client logos"], [cnt("rep"), "missing contact detail", "missing contact details"]].filter(x => x[0]);
-  const m = modal(`<div class="m-head"><h2>${pl(n, "thing", "things")} still to check</h2></div><div class="m-body"><ul style="margin:0 0 12px;padding-left:20px">${lines.map(x => `<li>${pl(...x)}</li>`).join("")}</ul><p style="margin:0">${n === 1 ? "It shows" : "They show"} in the file as it is now.</p></div><div class="m-foot"><button class="btn" id="gAny" type="button">Download anyway</button><button class="btn primary" id="gShow" type="button">Show me</button></div>`, "sm");
+  const m = modal(`<div class="m-head"><h2>${pl(n, "thing", "things")} still to finish</h2></div><div class="m-body"><ul style="margin:0 0 12px;padding-left:20px">${lines.map(x => `<li>${pl(...x)}</li>`).join("")}</ul><p style="margin:0">${n === 1 ? "It shows" : "They show"} in the file as it is now.</p></div><div class="m-foot"><button class="btn" id="gAny" type="button">Download anyway</button><button class="btn primary" id="gShow" type="button">Show me</button></div>`, "sm");
   $("#gShow", m.el).onclick = () => { m.close(); ckLast = -1; nextCheck(); };
   $("#gAny", m.el).onclick = () => { m.close(); fn(); };
   setTimeout(() => $("#gShow", m.el).focus(), 40);
@@ -647,10 +622,10 @@ function saveBlob(blob, name){ const a = document.createElement("a"); a.href = U
 async function exportPdf(){
   const b = busy("Making the PDF…");
   try{
-    const pages = await stagePages(); const {jsPDF} = window.jspdf; const pdf = new jsPDF({orientation:"landscape", unit:"mm", format:"a4", compress:true});
+    const pages = await stagePages(); const {jsPDF} = window.jspdf; const o0 = dims(deck.pages[0]).portrait ? "portrait" : "landscape"; const pdf = new jsPDF({orientation:o0, unit:"mm", format:"a4", compress:true});
     for(let i = 0; i < pages.length; i++){ b.set(`Making the PDF… page ${i+1} of ${pages.length}`);
-      const url = await htmlToImage.toJpeg(pages[i], {pixelRatio:1.6, quality:.9, width:W, height:H, cacheBust:false});
-      if(i) pdf.addPage("a4", "landscape"); pdf.addImage(url, "JPEG", 0, 0, 297, 210);
+      const D = dims(deck.pages[i]); const url = await htmlToImage.toJpeg(pages[i], {pixelRatio:1.6, quality:.9, width:D.w, height:D.h, cacheBust:false});
+      if(i) pdf.addPage("a4", D.portrait ? "portrait" : "landscape"); pdf.addImage(url, "JPEG", 0, 0, D.portrait ? 210 : 297, D.portrait ? 297 : 210);
       textLayer(pdf, pages[i]); }
     pdf.setProperties({title:deck.name, author:(deck.rep && deck.rep.name) || "Ferry", creator:"Ferry"}); pdf.setLanguage && pdf.setLanguage("en-GB");
     pdf.save(fileBase() + ".pdf"); toast("PDF downloaded.");
@@ -745,7 +720,7 @@ async function exportPptx(){
   const b = busy("Making the PowerPoint…");
   try{
     const pages = await stagePages(); const pptx = new PptxGenJS();
-    pptx.defineLayout({name:"A4L", width:11.693, height:8.268}); pptx.layout = "A4L"; pptx.author = (deck.rep && deck.rep.name) || "Ferry"; pptx.company = "Ferry"; pptx.title = deck.name;
+    if(dims(deck.pages[0]).portrait){ pptx.defineLayout({name:"A4P", width:8.268, height:11.693}); pptx.layout = "A4P"; } else { pptx.defineLayout({name:"A4L", width:11.693, height:8.268}); pptx.layout = "A4L"; } pptx.author = (deck.rep && deck.rep.name) || "Ferry"; pptx.company = "Ferry"; pptx.title = deck.name;
     for(let i = 0; i < pages.length; i++){ b.set(`Making the PowerPoint… page ${i+1} of ${pages.length}`); await slideFrom(pptx, pages[i]); }
     const blob = await pptx.write({outputType:"blob"}); saveBlob(blob, fileBase() + ".pptx");
     toast("PowerPoint downloaded. If the type looks wrong, install the fonts from the Download menu.", null, null, 9000);
@@ -758,8 +733,9 @@ async function exportPptx(){
   try{ const t = await (await fetch("lib/logo/ferry-logo-dark.svg")).text(); window.DK_LOGO = t.replace(/<\?xml[^>]*>/, "").replace(/#2B2C30/gi, "currentColor").replace(/width="[^"]*" height="[^"]*"/, ""); window.DK_LOGO_UI = window.DK_LOGO; }catch(e){ window.DK_LOGO = "Ferry"; }
   try{ LIB = (await (await fetch("lib/library.json")).json()).items.filter(x => /^(photos|objects|icons|portraits)\//.test(x.id)).map(x => Object.assign({}, x, {cat: x.id.startsWith("objects/figure") ? "illustrations" : x.cat, name: ({"Poc sitecase":"Site case","Robotarm":"Robot arm"})[String(x.name||"").replace(/\s*\(figure\)/i, "")] || String(x.name||"").replace(/\s*\(figure\)/i, "").replace(/\b0(\d)\b/g, "$1")})); }catch(e){ LIB = []; }
   LIB = DECK_LIB.concat(LIB); LIBMAP = Object.fromEntries(LIB.map(x => [x.id, x]));
-  const h = location.hash.slice(1);
-  if(h && DECKS.find(d => d.id === h)) openDeck(h); else renderHome();
+  const h = location.hash.slice(1), nw = /^new=(\w+)$/.exec(h);
+  if(nw && KINDS.find(k => k.id === nw[1])) renderSetup(nw[1]);
+  else if(h && DECKS.find(d => d.id === h)) openDeck(h); else renderHome(!!h && !nw);
 })();
 window.DK = {get deck(){ return deck; }, DECKS:() => DECKS, openDeck, renderHome, renderSetup, exportPptx, exportPdf, runChecks, makeDeck, applyInfo, parseReply, promptFor};
 })();
