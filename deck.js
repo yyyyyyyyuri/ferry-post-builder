@@ -327,7 +327,13 @@ function renderSetup(kindId){
 
 /* ---------- editor ---------- */
 let sel = 0, scale = .6;
-function openDeck(id){ deck = DECKS.find(d => d.id === id); setTimeout(() => { if(deck && !goodThumb(deck.thumb)) saveThumb(); }, 1500); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; try{ UNDO = JSON.parse(sessionStorage.getItem("ferry-deck-undo-" + deck.id) || "[]"); }catch(e){ UNDO = []; } history.replaceState(null, "", "#" + deck.id); renderEditor(); }
+// drafts made before a layout change get it too: the Mainframe heading in the one-pager now spans two of three columns
+function tidyDeck(d){ let changed = false;
+  (d.pages || []).forEach(p => { if(!p.d || p.d.preset !== "brochure" || !Array.isArray(p.d.rows)) return;
+    p.d.rows.forEach(r => { const it = r.cols === "1" && r.cells && r.cells.length === 1 && r.cells[0].items && r.cells[0].items.length === 1 ? r.cells[0].items[0] : null;
+      if(it && it.t === "title" && /^Mainframe brings data, workflows and AI together/.test(it.text || "")){ r.cols = "2-1"; r.cells.push({items:[], keep:true}); changed = true; } }); });
+  return changed; }
+function openDeck(id){ deck = DECKS.find(d => d.id === id); if(deck && tidyDeck(deck)) persist(true); setTimeout(() => { if(deck && !goodThumb(deck.thumb)) saveThumb(); }, 1500); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; try{ UNDO = JSON.parse(sessionStorage.getItem("ferry-deck-undo-" + deck.id) || "[]"); }catch(e){ UNDO = []; } history.replaceState(null, "", "#" + deck.id); renderEditor(); }
 function renderEditor(){
   const k = kindOf(deck); document.title = `${deck.name} · Ferry library creator`;
   $("#app").innerHTML = `<div id="editor">
@@ -499,12 +505,12 @@ function fBar(pw, p, i, focusSel){
     + (it ? "" : `<div class="fline"><b class="fname">Empty space</b><span class="note">Add something to this column, or change the row below.</span></div>`)
     + `<div class="fline"><b class="fname">Column ${s.C+1} of ${n}</b>
       <span class="seg" role="group" aria-label="Column background"><button type="button" data-f="box" data-v="none" aria-pressed="${!cell.box}" title="No card">No card</button><button type="button" data-f="box" data-v="card" aria-pressed="${cell.box === true}" title="Put the column on a filled card">Card</button><button type="button" data-f="box" data-v="line" aria-pressed="${cell.box === "line"}" title="Draw a thin outline around the column">Outline</button></span>
-      ${!it ? `<button class="btn sm" type="button" data-f="addc">${ic("plus")}<span>Add to this column</span></button>` : ""}
+      <span class="seg" role="group" aria-label="Alignment of this column"><button type="button" data-f="align" data-v="left" aria-pressed="${(cell.align || row.align) !== "center"}" title="Align this column left">Left</button><button type="button" data-f="align" data-v="center" aria-pressed="${(cell.align || row.align) === "center"}" title="Centre what’s in this column">Centre</button></span>
+      ${!it ? `<button class="btn sm" type="button" data-f="addc">${ic("plus")}<span>Add to this column</span></button><label class="fchk" title="An empty column you want as space: it stops counting as something to finish"><input type="checkbox" data-f="keep" ${cell.keep?"checked":""}> Leave it empty</label>` : ""}
       ${n > 1 ? `<button class="btn sm ghost" type="button" data-f="crm" title="Removes this column and everything in it; the others widen">${ic("trash")}<span>Delete column</span></button>` : ""}
       <i class="fsep" aria-hidden="true"></i><b class="fname sm">Row</b>
       <span class="colpick" role="group" aria-label="Columns">${FCOL_OPTS.map(([c,l]) => `<button type="button" data-f="cols" data-v="${c}" aria-pressed="${row.cols===c}" title="${l}" aria-label="${l}">${colIcon(c)}</button>`).join("")}</span>
       <label class="fsel">Colour <select data-f="band">${FREE.BANDS.map(([k,l]) => `<option value="${k}" ${(row.band||"none")===k?"selected":""}>${k === "none" ? "No colour" : l}</option>`).join("")}</select></label>
-      <span class="seg" role="group" aria-label="Alignment"><button type="button" data-f="align" data-v="left" aria-pressed="${row.align!=="center"}" title="Align the row left">Left</button><button type="button" data-f="align" data-v="center" aria-pressed="${row.align==="center"}" title="Centre everything in the row">Centre</button></span>
       <label class="fchk"><input type="checkbox" data-f="fill" ${row.fill?"checked":""}> Stretch to fill the page</label>
       <span class="fgrp" role="group" aria-label="Row">
       <button class="btn sm ghost iconbtn" type="button" data-f="rup" ${s.R===0?"disabled":""} title="Move the row up" aria-label="Move the row up">${ic("up")}</button>
@@ -529,7 +535,9 @@ function fBar(pw, p, i, focusSel){
       if(f === "cols"){ const moved = fSetCols(row, b.dataset.v), m = FREE.NCOL[row.cols] || 1; C = Math.min(C, m-1); I = I == null ? null : Math.min(I, Math.max(0, row.cells[C].items.length - 1)); if(I != null && !row.cells[C].items.length) I = null; if(moved) toast(`${moved} ${moved === 1 ? "block" : "blocks"} moved into column ${m}. To drop a column and what’s in it, use Delete column.`, "Undo", undo, 12000); }
       if(f === "band") row.band = b.value;
       if(f === "fill") row.fill = b.checked;
-      if(f === "align"){ if(b.dataset.v === "center") row.align = "center"; else delete row.align; }
+      if(f === "align"){ if(row.align){ row.cells.forEach(x => { if(!x.align) x.align = row.align; }); delete row.align; } // older rows kept one alignment for all their columns
+        if(b.dataset.v === "center") cell.align = "center"; else delete cell.align; row.cells[C] = cell; }
+      if(f === "keep"){ if(b.checked) cell.keep = true; else delete cell.keep; row.cells[C] = cell; }
       if(f === "rup"){ rows.splice(R-1, 0, rows.splice(R,1)[0]); R--; }
       if(f === "rdown"){ rows.splice(R+1, 0, rows.splice(R,1)[0]); R++; }
       if(f === "rdup"){ rows.splice(R+1, 0, clone(row)); R++; }
@@ -541,7 +549,7 @@ function fBar(pw, p, i, focusSel){
 }
 function fAddMenu(anchor, p, i, R, C, at){
   menu(anchor, FREE.ADD.map(k => [FREE.BLOCKS[k].name, FREE.BLOCKS[k].hint, () => {
-    snap(); const row = p.d.rows[R]; while(row.cells.length <= C) row.cells.push({items:[]});
+    snap(); const row = p.d.rows[R]; while(row.cells.length <= C) row.cells.push({items:[]}); delete row.cells[C].keep;
     const nb = FREE.NEW[k](); row.cells[C].items.splice(at, 0, nb); FSEL = {i, R, C, I:at}; fChange(i, true);
     if(k === "image" || k === "object") setTimeout(() => pickImage(p, i, `rows.${R}.cells.${C}.items.${at}.img`, k === "object" ? "contain" : "cover"), 60);
     else setTimeout(() => { const t = $(`.pw[data-i="${i}"] .fb[data-b="rows.${R}.cells.${C}.items.${at}"] .t`); if(t){ t.focus(); selectAll(t); } }, 60);
@@ -704,7 +712,7 @@ function runChecks(){
   CHECKS = [];
   $$(".pw").forEach((pw, i) => {
     if(checkPage(i)) CHECKS.push({i, o:i*1e4, kind:"over"});
-    $$(".pg .fadd", pw).forEach((t, j) => CHECKS.push({i, o:i*1e4 + 9000 + j, kind:"empty", k:t.dataset.add}));
+    $$(".pg .fadd:not(.keep)", pw).forEach((t, j) => CHECKS.push({i, o:i*1e4 + 9000 + j, kind:"empty", k:t.dataset.add}));
     const pp = deck.pages[i]; if(pp && PAGES[pp.t].free && pp.d.preset === "brochure" && !pp.d.keepHead){ try{ const h = pp.d.rows[1].cells[0].items[0]; if(h && h.text === GENERIC_HEAD) CHECKS.push({i, o:i*1e4 + .5, kind:"generic", k:"rows.1.cells.0.items.0.text"}); }catch(e){} }
     $$(".pg .t, .pg .im.ph", pw).forEach((t, j) => { if(t.offsetParent === null) return;
       if(t.classList.contains("im")){ CHECKS.push({i, o:i*1e4 + j + 1, kind:"pic", k:t.dataset.im}); return; }

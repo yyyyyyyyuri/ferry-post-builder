@@ -352,14 +352,7 @@ def({id:"onepager", name:"One-pager", group:"Open", size:"portrait", variants:[{
     const m = 66, cw = PW - 2*m, band = 440;
     const chip = (k, t) => `<div class="t labS" data-k="${k}" style="padding:7px 11px;border-radius:4px;background:#ece9e4;white-space:nowrap">${esc(tok(t))}</div>`;
     const arrow = `<svg width="30" height="14" viewBox="0 0 30 14" style="flex:none;color:#615e5e" aria-hidden="true"><path d="M1 7h26M21 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
-    const flow = `<div class="card" style="background:#ffffff;padding:20px 24px 22px">${T("flowHead", d.flowHead, "", "font:500 20px/1.2 FT,serif")}
-          <div style="display:flex;align-items:center;gap:12px;margin-top:14px">
-            ${LI("inputs", d.inputs, (p,i,k) => chip(k+".t", p.t), "stack", "gap:6px;flex:none")}
-            ${arrow}
-            <div style="flex:none;width:124px;height:84px;border-radius:4px;background:#2b2c30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">${IM("coreImg", d.coreImg, "position:relative;width:36px;height:38px;background:none", {fit:"contain"})}${T("core", d.core, "labS", "color:#fcfcf4")}</div>
-            ${arrow}
-            ${LI("outputs", d.outputs, (p,i,k) => chip(k+".t", p.t), "", "display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0")}
-          </div></div>`;
+    const flow = `<div class="card" style="background:#ffffff;padding:20px 24px 22px">${T("flowHead", d.flowHead, "", "font:500 20px/1.2 FT,serif")}<div style="margin-top:14px">${flowHTML({ins:"inputs", outs:"outputs", img:"coreImg", core:"core"}, {inputs:d.inputs, outputs:d.outputs, img:d.coreImg, core:d.core}, 1, false)}</div></div>`;
     const cols = LI("cols", d.cols, (p,i,k) => `${IM(k+".img", p.img, "position:relative;width:80px;height:64px;background:none", {fit:"contain"})}${T(k+".label", p.label, "labS", "margin-top:14px;color:var(--mark)")}${T(k+".title", p.title, "h4", "margin-top:6px")}${T(k+".text", p.text, "xs", "margin-top:8px;color:var(--mu);font-size:16px")}`, "rowN", "grid-template-columns:repeat(3,1fr);gap:36px");
     const cases = LI("cases", d.cases, (p,i,k) => `${IM(k+".img", p.img, "position:relative;width:84px;height:72px;background:none", {fit:"contain"})}${T(k+".label", p.label, "labS", "margin-top:12px;color:var(--mark)")}${T(k+".title", p.title, "", "margin-top:6px;font:500 20px/1.2 FT,serif")}${T(k+".text", p.text, "xs", "margin-top:8px;color:var(--mu);font-size:16px")}`, "rowN", `grid-template-columns:repeat(${d.cases.length},1fr);gap:30px`);
     return `<div class="a" style="left:0;top:0;width:${PW}px;height:${band}px;background:#2b2c30"></div>`
@@ -367,7 +360,7 @@ def({id:"onepager", name:"One-pager", group:"Open", size:"portrait", variants:[{
       + `<div class="a" style="left:${m}px;top:150px;width:640px">${T("title", d.title, "h1", "color:#fcfcf4;font-size:52px;line-height:1.06")}${T("sub", d.sub, "body", "margin-top:20px;color:#d0cac4;font-size:19px")}</div>`
       + IM("hero", d.hero, `right:${m}px;top:132px;width:250px;height:280px;background:none`, {fit:"contain"})
       + `<div class="a col" style="left:${m}px;top:${band + 40}px;width:${cw}px;height:${PH - 118 - band - 40 - 26}px;justify-content:space-between">
-          <div>${T("mfHead", d.mfHead, "h2", "max-width:800px")}<div style="margin-top:26px">${cols}</div></div>
+          <div>${T("mfHead", d.mfHead, "", "max-width:"+Math.round(cw*2/3)+"px;font:500 28px/1.18 FT,serif")}<div style="margin-top:20px">${cols}</div></div>
           ${flow}
           <div>${T("casesHead", d.casesHead, "h3")}<div style="margin-top:20px">${cases}</div></div>
         </div>`
@@ -412,6 +405,31 @@ const FNEW = {
   contact:()=>({t:"contact", site:"deployferry.io"})
 };
 const BANDS = [["none","Page"],["ink","Ink"],["stone","Stone"],["paper","Paper"],["sage","Sage"]];
+/* the Mainframe diagram: what goes in on the left, Mainframe OS in the middle, the teams it helps on the right (after the deployferry.io diagram, in light).
+   K names where each part is kept in the page data, so the builder block and the older fixed one-pager share it */
+function flowHTML(K, it, k, dark){
+    // inputs on the left, Mainframe OS in the middle, the teams it helps on the right, joined by thin connectors (after the deployferry.io diagram, in light)
+    const ins = it.inputs || [], outs = it.outputs || [];
+    const many = Math.max(ins.length, outs.length) > 3, H = (many ? 30 : 40)*k, G = (many ? 5 : 6)*k, BW = 56*k, CW = 168*k, side = n => n ? n*H + (n-1)*G : 0, ic = (many ? 22 : 30)*k;
+    const TT = Math.max(side(ins.length), side(outs.length), 116*k), CH = Math.min(TT, 150*k);
+    const line = dark ? "rgba(252,252,244,.32)" : "#b3aaa3", mark = "#91a389", ink = dark ? "#fcfcf4" : "#2b2c30";
+    const cardBg = dark ? "rgba(252,252,244,.06)" : "#f7f6f1", cardLine = dark ? "rgba(252,252,244,.18)" : "#d0cac4";
+    const DEF_IN = ["icons/gauge", "icons/server-stack", "icons/binder", "icons/lock"], DEF_OUT = ["icons/document", "icons/hard-hat", "icons/governor", "icons/bar-blocks", "icons/monitor-trend", "icons/alarm"];
+    const card = (list, x, i, kk, defs) => {
+      const img = x.img !== undefined ? x.img : (defs[i] ? {id:defs[i]} : null);
+      return `<div style="height:${H}px;box-sizing:border-box;display:flex;align-items:center;gap:${10*k}px;padding:0 ${12*k}px 0 ${8*k}px;background:${cardBg};border:1px solid ${cardLine};border-radius:4px">${IM(kk+".img", img, `position:relative;flex:none;width:${ic}px;height:${ic}px;background:none`, {fit:"contain"})}<div class="t" data-k="${kk}.t" style="min-width:0;white-space:${many ? "nowrap;overflow:hidden;text-overflow:ellipsis" : "normal"};font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:${ink}">${esc(tok(x.t))}</div></div>`; };
+    const col = (key, arr, defs) => LI(key, arr, (x,i,kk) => card(key, x, i, kk, defs), "", `flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:${G}px`);
+    const ys = n => Array.from({length:n}, (_, i) => (TT - side(n))/2 + i*(H+G) + H/2), yc = TT/2, mx = BW/2, sq = 5*k, sw = Math.max(1, 1.2*k);
+    const head = (x, y) => `<path d="M${x-6*k} ${y-5*k}L${x} ${y}L${x-6*k} ${y+5*k}" fill="none" stroke="${mark}" stroke-width="${sw*1.3}"/>`;
+    const dot = (x, y) => `<rect x="${x-sq/2}" y="${y-sq/2}" width="${sq}" height="${sq}" fill="${mark}"/>`;
+    const bus = (yy, into) => { const lo = Math.min(yc, ...yy), hi = Math.max(yc, ...yy);
+      const branches = yy.map(y => into ? `<path d="M0 ${y}H${mx}" stroke="${line}" stroke-width="${sw}"/>` : `<path d="M${mx} ${y}H${BW-1}" stroke="${line}" stroke-width="${sw}"/>${head(BW-1, y)}`).join("");
+      const trunk = into ? `<path d="M${mx} ${yc}H${BW-1}" stroke="${line}" stroke-width="${sw}"/>${head(BW-1, yc)}` : `<path d="M0 ${yc}H${mx}" stroke="${line}" stroke-width="${sw}"/>`;
+      return `<svg width="${BW}" height="${TT}" viewBox="0 0 ${BW} ${TT}" style="flex:none;display:block" aria-hidden="true"><path d="M${mx} ${lo}V${hi}" stroke="${line}" stroke-width="${sw}"/>${branches}${trunk}${yy.map(y => dot(mx, y)).join("")}</svg>`; };
+    const core = `<div style="flex:none;width:${CW}px;height:${CH}px;box-sizing:border-box;border:${1.5*k}px solid ${mark};border-radius:6px;background:${dark ? "rgba(145,163,137,.12)" : "#eef1ea"};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${10*k}px">${IM(K.img, !dark && (!it.img || it.img.id === "deck/ems-mf") ? {id:"icons/layered-frame"} : it.img, `position:relative;width:${60*k}px;height:${60*k}px;background:none`, {fit:"contain"})}${T(K.core, it.core, "", `font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.06em;color:${dark ? "#a9b9a2" : "#5b6f53"};text-align:center`)}</div>`;
+    return (`<div style="display:flex;align-items:center;height:${TT}px">${col(K.ins, ins, DEF_IN)}${bus(ys(ins.length), true)}${core}${bus(ys(outs.length), false)}${col(K.outs, outs, DEF_OUT)}</div>`);
+  
+}
 function fblock(it, p, k, onBand, center, fill){
   const B = FBLOCKS[it.t] || {}, sz = B.sizes, n = sz ? (sz[it.size] || sz[B.def]) * k : 0;
   const wrap = (inner, st) => `<div class="fb" data-b="${p}" style="min-width:0;${st||""}">${inner}</div>`;
@@ -425,28 +443,7 @@ function fblock(it, p, k, onBand, center, fill){
   if(it.t === "object") return wrap(IM(p+".img", it.img, `position:relative;width:100%;height:${n}px;background:none`, {fit:"contain", x:center ? 50 : 0}));
   const chip = (key, t) => `<div class="t" data-k="${key}" style="padding:${7*k}px ${11*k}px;border-radius:4px;background:${onBand === "ink" ? "rgba(252,252,244,.1)" : "#ece9e4"};font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap">${esc(tok(t))}</div>`;
   if(it.t === "tags") return wrap(LI(p+".tags", it.tags, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px;${center ? "justify-content:center" : ""}`));
-  if(it.t === "flow"){
-    // inputs on the left, Mainframe OS in the middle, the teams it helps on the right, joined by thin connectors (after the deployferry.io diagram, in light)
-    const dark = onBand === "ink", ins = it.inputs || [], outs = it.outputs || [];
-    const H = 40*k, G = 6*k, BW = 56*k, CW = 168*k, side = n => n ? n*H + (n-1)*G : 0;
-    const TT = Math.max(side(ins.length), side(outs.length), 116*k), CH = Math.min(TT, 150*k);
-    const line = dark ? "rgba(252,252,244,.32)" : "#b3aaa3", mark = "#91a389", ink = dark ? "#fcfcf4" : "#2b2c30";
-    const cardBg = dark ? "rgba(252,252,244,.06)" : "#f7f6f1", cardLine = dark ? "rgba(252,252,244,.18)" : "#d0cac4";
-    const DEF_IN = ["icons/gauge", "icons/server-stack", "icons/binder"], DEF_OUT = ["icons/document", "icons/hard-hat", "icons/governor"];
-    const card = (list, x, i, kk, defs) => {
-      const img = x.img !== undefined ? x.img : (defs[i] ? {id:defs[i]} : null);
-      return `<div style="height:${H}px;box-sizing:border-box;display:flex;align-items:center;gap:${10*k}px;padding:0 ${12*k}px 0 ${8*k}px;background:${cardBg};border:1px solid ${cardLine};border-radius:4px">${IM(kk+".img", img, `position:relative;flex:none;width:${30*k}px;height:${30*k}px;background:none`, {fit:"contain"})}<div class="t" data-k="${kk}.t" style="min-width:0;font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:${ink}">${esc(tok(x.t))}</div></div>`; };
-    const col = (key, arr, defs) => LI(key, arr, (x,i,kk) => card(key, x, i, kk, defs), "", `flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:${G}px`);
-    const ys = n => Array.from({length:n}, (_, i) => (TT - side(n))/2 + i*(H+G) + H/2), yc = TT/2, mx = BW/2, sq = 5*k, sw = Math.max(1, 1.2*k);
-    const head = (x, y) => `<path d="M${x-6*k} ${y-5*k}L${x} ${y}L${x-6*k} ${y+5*k}" fill="none" stroke="${mark}" stroke-width="${sw*1.3}"/>`;
-    const dot = (x, y) => `<rect x="${x-sq/2}" y="${y-sq/2}" width="${sq}" height="${sq}" fill="${mark}"/>`;
-    const bus = (yy, into) => { const lo = Math.min(yc, ...yy), hi = Math.max(yc, ...yy);
-      const branches = yy.map(y => into ? `<path d="M0 ${y}H${mx}" stroke="${line}" stroke-width="${sw}"/>` : `<path d="M${mx} ${y}H${BW-1}" stroke="${line}" stroke-width="${sw}"/>${head(BW-1, y)}`).join("");
-      const trunk = into ? `<path d="M${mx} ${yc}H${BW-1}" stroke="${line}" stroke-width="${sw}"/>${head(BW-1, yc)}` : `<path d="M0 ${yc}H${mx}" stroke="${line}" stroke-width="${sw}"/>`;
-      return `<svg width="${BW}" height="${TT}" viewBox="0 0 ${BW} ${TT}" style="flex:none;display:block" aria-hidden="true"><path d="M${mx} ${lo}V${hi}" stroke="${line}" stroke-width="${sw}"/>${branches}${trunk}${yy.map(y => dot(mx, y)).join("")}</svg>`; };
-    const core = `<div style="flex:none;width:${CW}px;height:${CH}px;box-sizing:border-box;border:${1.5*k}px solid ${mark};border-radius:6px;background:${dark ? "rgba(145,163,137,.12)" : "#eef1ea"};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${10*k}px">${IM(p+".img", !dark && (!it.img || it.img.id === "deck/ems-mf") ? {id:"icons/layered-frame"} : it.img, `position:relative;width:${60*k}px;height:${60*k}px;background:none`, {fit:"contain"})}${T(p+".core", it.core, "", `font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.06em;color:${dark ? "#a9b9a2" : "#5b6f53"};text-align:center`)}</div>`;
-    return wrap(`<div style="display:flex;align-items:center;height:${TT}px">${col(p+".inputs", ins, DEF_IN)}${bus(ys(ins.length), true)}${core}${bus(ys(outs.length), false)}${col(p+".outputs", outs, DEF_OUT)}</div>`);
-  }
+  if(it.t === "flow") return wrap(flowHTML({ins:p+".inputs", outs:p+".outputs", img:p+".img", core:p+".core"}, it, k, onBand === "ink"));
   if(it.t === "logos") return wrap(lockup(k, onBand === "ink", center));
   if(it.t === "contact"){
     const r = CTX.rep;
@@ -460,13 +457,13 @@ function freeRender(d, v){
   const runs = []; rows.forEach((row, R) => { const b = row.band || "none", last = runs[runs.length-1]; if(last && last.band === b && b !== "none") last.rows.push(R); else runs.push({band:b, rows:[R]}); });
   const rowHTML = (R, onBand) => {
     const row = rows[R], n = FNCOL[row.cols] || 1, cells = (row.cells || []).slice(0, n); while(cells.length < n) cells.push({items:[]});
-    const center = row.align === "center";
+
     return `<div class="fr" data-r="${R}" style="display:grid;grid-template-columns:${FCOLS[row.cols]||"1fr"};column-gap:${(row.cols === "4" ? 22 : 36)*k}px;align-items:${row.fill ? "stretch" : row.valign === "middle" ? "center" : row.valign === "bottom" ? "end" : "start"};${row.fill ? "flex:1 1 auto;" : "flex:none;"}">` + cells.map((c, C2) => {
-      const base = `rows.${R}.cells.${C2}`, items = c.items || [];
+      const base = `rows.${R}.cells.${C2}`, items = c.items || [], center = (c.align || row.align) === "center";
       let cs = `display:flex;flex-direction:column;gap:${10*k}px;min-width:0;${center ? "text-align:center;" : ""}`;
       if(c.box === "line") cs += `border:${Math.max(1, Math.round(k))}px solid ${onBand === "ink" ? "rgba(252,252,244,.22)" : onBand === "sage" ? "#41503a" : "#d0cac4"};border-radius:4px;padding:${28*k}px ${36*k}px ${28*k}px ${28*k}px;`;
       else if(c.box) cs += `background:${onBand === "ink" ? "rgba(252,252,244,.07)" : onBand === "none" || onBand === "stone" ? "#ffffff" : "#fcfcf4"};border-radius:4px;padding:${22*k}px ${24*k}px;`;
-      if(!items.length) return `<div class="fc" data-c="${base}" style="${cs}"><button type="button" class="fadd ed-only" data-add="${R}.${C2}" style="min-height:${80*k}px;border:1.5px dashed currentColor;opacity:.35;border-radius:4px;background:none;color:inherit;font:600 ${15*k}px/1.2 Fig">+ Add</button></div>`;
+      if(!items.length) return `<div class="fc" data-c="${base}" style="${cs}${c.keep ? "position:relative;align-self:stretch;" : ""}"><button type="button" class="fadd ed-only${c.keep ? " keep" : ""}" data-add="${R}.${C2}" style="${c.keep ? "position:absolute;inset:0;" : ""}min-height:${c.keep ? 0 : 80*k}px;border:1.5px dashed currentColor;opacity:${c.keep ? .14 : .35};border-radius:4px;background:none;color:inherit;font:600 ${15*k}px/1.2 Fig">+ Add</button></div>`;
       return `<div class="fc" data-c="${base}" style="${cs}">` + items.map((it, I) => fblock(it, `${base}.items.${I}`, k, onBand, center, row.fill)).join("") + `</div>`;
     }).join("") + `</div>`;
   };
@@ -477,7 +474,7 @@ function freeRender(d, v){
     const grow = run.rows.some(R => rows[R].fill) ? "flex:1 1 auto;" : "flex:none;";
     if(run.band === "none") return `<div class="frun" style="margin-top:${mt}px;display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
     const first = i === 0, last = i === runs.length - 1;
-    return `<div class="frun band g-${run.band}" style="background:var(--bg);color:var(--tx);margin:${mt}px ${-pad}px 0;padding:${(first ? 48 : 40)*k}px ${pad}px ${(last ? 46 : 40)*k}px;display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
+    return `<div class="frun band g-${run.band}" style="background:var(--bg);color:var(--tx);margin:${mt}px ${-pad}px 0;padding:${(first ? 48 : last ? 30 : 40)*k}px ${pad}px ${(last ? 32 : 40)*k}px;display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
   }).join("");
   const t0 = runs.length && runs[0].band !== "none" ? 0 : pad, b0 = runs.length && runs[runs.length-1].band !== "none" ? 0 : pad;
   return `<div class="a col zone" style="left:${pad}px;right:${pad}px;top:${t0}px;bottom:${v === "landscape" && b0 ? 92 : b0}px;gap:0">${body}</div>` + (v === "landscape" ? `<div class="a num" style="right:${pad}px;top:${D.h - 86}px;color:var(--mu)">${CTX.pageNo}</div>` : "");
@@ -497,7 +494,7 @@ function freePresets(c){
     brochure:{name:"Brochure", about:"Ferry’s one-pager: the promise, Mainframe, three customers, and how to reach you.", orient:"portrait", rows:[
       row("1",[cell([B("logos")])],{band:"ink"}),
       row("2-1",[cell([B("title",{text:"We are building the future of autonomous operations.", size:"XXL"}), B("text",{text:"Ferry brings frontier intelligence into the physical world, expanding what industrial teams can understand, decide and achieve.", size:"L"})]), cell([B("object",{img:{id:"deck/ems-hero"}, size:"L"})])],{band:"ink", valign:"middle"}),
-      row("1",[cell([B("title",{text:"Mainframe brings data, workflows and AI together in one platform.", size:"M"})])]),
+      row("2-1",[cell([B("title",{text:"Mainframe brings data, workflows and AI together in one platform.", size:"M"})]), {items:[], keep:true}]),
       row("3", three.map(card)),
       row("1",[cell([B("title",{text:"Intelligence that works alongside your teams.", size:"S"}), B("flow")], true)]),
       row("1",[cell([B("title",{text:"Where Ferry already runs.", size:"M"})])]),
