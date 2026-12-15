@@ -37,6 +37,16 @@ function foot(o){ o = o||{};
   const fine = o.fine!=null ? `<div class="a" style="left:${M}px;top:${CB+16}px;width:${W-2*M}px">${T(o.fineKey||"fine", o.fine, "xs", "color:var(--mu)")}</div>` : "";
   return fine + lg + n;
 }
+/* Ferry and the client side by side on the left; "Prepared for" as a small line under */
+function lockup(k, light, center){
+  const c = CTX.client, h = 34*k, col = light ? "#fcfcf4" : "#2b2c30";
+  const client = c.logo || CTX.sample
+    ? (light ? `<div style="flex:none;background:#fcfcf4;border-radius:4px;padding:${10*k}px ${16*k}px;display:flex;align-items:center;min-height:${58*k}px">${clientLogo(h)}</div>` : `<div style="flex:none;display:flex;align-items:center">${clientLogo(h)}</div>`)
+    : C("client", c.name, "", `font:500 ${22*k}px/1.1 FT,serif;color:${col}`);
+  return `<div style="display:flex;flex-direction:column;gap:${12*k}px;${center ? "align-items:center" : ""}">
+    <div style="display:flex;align-items:center;gap:${22*k}px;color:${col}"><div class="logo" style="width:${128*k}px;flex:none">${window.DK_LOGO||""}</div><i style="width:1.5px;height:${40*k}px;background:currentColor;opacity:.35;flex:none"></i>${client}</div>
+    ${C("client", "Prepared for " + c.name, "", `font:500 ${13*k}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:${light ? "#d0cac4" : "var(--mu)"}`)}</div>`;
+}
 function clientLogo(h, light){
   const c = CTX.client;
   if(c.logo) return `<img class="clogo" data-goto="client" src="${esc(c.logo)}" alt="" style="height:${h}px;max-width:${h*6}px;object-fit:contain">`;
@@ -353,9 +363,8 @@ def({id:"onepager", name:"One-pager", group:"Open", size:"portrait", variants:[{
     const cols = LI("cols", d.cols, (p,i,k) => `${IM(k+".img", p.img, "position:relative;width:80px;height:64px;background:none", {fit:"contain"})}${T(k+".label", p.label, "labS", "margin-top:14px;color:var(--mark)")}${T(k+".title", p.title, "h4", "margin-top:6px")}${T(k+".text", p.text, "xs", "margin-top:8px;color:var(--mu);font-size:16px")}`, "rowN", "grid-template-columns:repeat(3,1fr);gap:36px");
     const cases = LI("cases", d.cases, (p,i,k) => `${IM(k+".img", p.img, "position:relative;width:84px;height:72px;background:none", {fit:"contain"})}${T(k+".label", p.label, "labS", "margin-top:12px;color:var(--mark)")}${T(k+".title", p.title, "", "margin-top:6px;font:500 20px/1.2 FT,serif")}${T(k+".text", p.text, "xs", "margin-top:8px;color:var(--mu);font-size:16px")}`, "rowN", `grid-template-columns:repeat(${d.cases.length},1fr);gap:30px`);
     return `<div class="a" style="left:0;top:0;width:${PW}px;height:${band}px;background:#2b2c30"></div>`
-      + `<div class="a logo" style="left:${m}px;top:58px;width:128px;color:#fcfcf4">${window.DK_LOGO||""}</div>`
-      + `<div class="a" style="right:${m}px;top:40px;display:flex;align-items:center;gap:16px;max-width:520px">${C("client", "Prepared for " + CTX.client.name, "labS", "color:#d0cac4;text-align:right")}${CTX.client.logo || CTX.sample ? `<div style="flex:none;background:#fcfcf4;border-radius:4px;padding:12px 18px;display:flex;align-items:center;min-height:62px">${clientLogo(36)}</div>` : ""}</div>`
-      + `<div class="a" style="left:${m}px;top:132px;width:640px">${T("title", d.title, "h1", "color:#fcfcf4;font-size:52px;line-height:1.06")}${T("sub", d.sub, "body", "margin-top:20px;color:#d0cac4;font-size:19px")}</div>`
+      + `<div class="a" style="left:${m}px;top:36px">${lockup(1, true)}</div>`
+      + `<div class="a" style="left:${m}px;top:150px;width:640px">${T("title", d.title, "h1", "color:#fcfcf4;font-size:52px;line-height:1.06")}${T("sub", d.sub, "body", "margin-top:20px;color:#d0cac4;font-size:19px")}</div>`
       + IM("hero", d.hero, `right:${m}px;top:132px;width:250px;height:280px;background:none`, {fit:"contain"})
       + `<div class="a col" style="left:${m}px;top:${band + 40}px;width:${cw}px;height:${PH - 118 - band - 40 - 26}px;justify-content:space-between">
           <div>${T("mfHead", d.mfHead, "h2", "max-width:800px")}<div style="margin-top:26px">${cols}</div></div>
@@ -423,12 +432,7 @@ function fblock(it, p, k, onBand, center, fill){
       <div style="flex:none;width:${124*k}px;height:${84*k}px;border-radius:4px;background:#2b2c30;color:#fcfcf4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${6*k}px">${IM(p+".img", it.img, `position:relative;width:${36*k}px;height:${38*k}px;background:none`, {fit:"contain"})}${T(p+".core", it.core, "", `font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:#fcfcf4`)}</div>${arrow}
       ${LI(p+".outputs", it.outputs, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px;flex:1;min-width:0`)}</div>`);
   }
-  if(it.t === "logos"){
-    const light = onBand === "ink", h = 34*k;
-    return wrap(`<div style="display:flex;align-items:center;gap:${16*k}px;color:${light ? "#fcfcf4" : "#2b2c30"}"><div class="logo" style="width:${128*k}px;flex:none">${window.DK_LOGO||""}</div><span style="flex:1"></span>
-      ${C("client", "Prepared for " + CTX.client.name, "", `font:500 ${13*k}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:${light ? "#d0cac4" : "var(--mu)"};text-align:right`)}
-      ${CTX.client.logo || CTX.sample ? `<div style="flex:none;background:#fcfcf4;border-radius:4px;padding:${12*k}px ${18*k}px;display:flex;align-items:center;min-height:${62*k}px;${light ? "" : "box-shadow:0 0 0 1px #d0cac4"}">${clientLogo(h)}</div>` : ""}</div>`);
-  }
+  if(it.t === "logos") return wrap(lockup(k, onBand === "ink", center));
   if(it.t === "contact"){
     const r = CTX.rep;
     return wrap(`<div style="display:flex;align-items:baseline;gap:${20*k}px"><div style="flex:1">${C("rep", `${r.name}, ${r.role.replace(/, Ferry$/, "")} · ${r.email}`, "", `font:400 ${17*k}px/1.5 Fig,sans-serif;color:var(--mu)`)}</div>${T(p+".site", it.site, "", `font:500 ${15*k}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em`)}</div>`);
