@@ -37,8 +37,16 @@ const flush = () => { const pending = !!saveT; if(saveT){ clearTimeout(saveT); s
 addEventListener("beforeunload", flush);
 document.title = "Ferry library creator"; document.addEventListener("visibilitychange", () => { if(document.hidden) flush(); });
 let thumbSaveT = 0;
-async function saveThumb(){ clearTimeout(thumbSaveT); if(!deck || !window.htmlToImage) return; const el = $(".pitem .thumb"); if(!el) return;
-  try{ deck.thumb = await htmlToImage.toJpeg(el, {quality:.8, pixelRatio:1.4}); persist(true); }catch(e){} }
+// the picture on the Library's Carry on card. It's drawn from its own copy off-screen: the page list it used to copy is hidden in narrow windows (the Claude artifact), and a hidden element comes out as an empty image
+const goodThumb = t => typeof t === "string" && /^data:image\/(jpeg|png);base64,/.test(t) && t.length > 1000;
+async function saveThumb(){ clearTimeout(thumbSaveT); if(!deck || !window.htmlToImage || !deck.pages.length) return; const d = deck;
+  const box = document.createElement("div"); box.setAttribute("aria-hidden", "true"); box.style.cssText = "position:fixed;left:-30000px;top:0;pointer-events:none";
+  const el = thumb(d, d.pages[0], 0, 190); box.appendChild(el); document.body.appendChild(box);
+  try{ await Promise.all($$("img", el).map(im => im.complete ? null : new Promise(r => { im.onload = im.onerror = r; })));
+    const t = await htmlToImage.toJpeg(el, {quality:.8, pixelRatio:1.4, width:el.offsetWidth, height:el.offsetHeight});
+    if(goodThumb(t)){ d.thumb = t; if(d === deck) persist(true); else try{ localStorage.setItem(KEY, JSON.stringify(DECKS)); }catch(e){} } }
+  catch(e){}
+  finally{ box.remove(); } }
 function savedNote(){ clearTimeout(thumbSaveT); thumbSaveT = setTimeout(saveThumb, 4000); const n = $("#eSaved"); if(n){ n.textContent = "Saved in this browser"; n.classList.add("on"); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove("on"), 1800); } }
 /* undo: a snapshot before each change to the structure of the deck */
 let UNDO = [];
@@ -319,7 +327,7 @@ function renderSetup(kindId){
 
 /* ---------- editor ---------- */
 let sel = 0, scale = .6;
-function openDeck(id){ deck = DECKS.find(d => d.id === id); setTimeout(() => { if(deck && !deck.thumb) saveThumb(); }, 1500); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; try{ UNDO = JSON.parse(sessionStorage.getItem("ferry-deck-undo-" + deck.id) || "[]"); }catch(e){ UNDO = []; } history.replaceState(null, "", "#" + deck.id); renderEditor(); }
+function openDeck(id){ deck = DECKS.find(d => d.id === id); setTimeout(() => { if(deck && !goodThumb(deck.thumb)) saveThumb(); }, 1500); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; try{ UNDO = JSON.parse(sessionStorage.getItem("ferry-deck-undo-" + deck.id) || "[]"); }catch(e){ UNDO = []; } history.replaceState(null, "", "#" + deck.id); renderEditor(); }
 function renderEditor(){
   const k = kindOf(deck); document.title = `${deck.name} · Ferry library creator`;
   $("#app").innerHTML = `<div id="editor">

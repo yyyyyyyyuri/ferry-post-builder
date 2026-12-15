@@ -351,7 +351,7 @@ function draftCard(d){
   if(d.kind === "deck"){ b.href = `deck.html#${d.id}`; b.onclick = e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); toDeck(`deck.html#${d.id}`); }; } else { b.type = "button"; b.onclick = () => openPost(d.id); }
   let art, what;
   if(d.kind === "post"){ art = document.createElement("div"); art.className = "thumb dthumb"; const S = sizeOf(d.src.pages[0]); art.appendChild(thumb(d.src.pages[0], S.w > S.h ? 120 : 66, d.src.ground)); what = `LinkedIn ${d.src.pages.length > 1 ? `carousel, ${d.src.pages.length} pages` : "post"}`; }
-  else { const k = DECK_KINDS.find(x => x[0] === d.src.kind) || DECK_KINDS[0]; art = document.createElement("div"); art.className = "thumb dthumb"; art.appendChild(imgArt(d.src.thumb || `lib/deck/kind-${k[0]}.webp`)); what = `${k[1]}, ${d.src.pages.length} ${d.src.pages.length === 1 ? "page" : "pages"}`; }
+  else { const k = DECK_KINDS.find(x => x[0] === d.src.kind) || DECK_KINDS[0]; art = document.createElement("div"); art.className = "thumb dthumb"; art.appendChild(imgArt(/^data:image\/(jpeg|png);base64,/.test(d.src.thumb || "") && d.src.thumb.length > 1000 ? d.src.thumb : `lib/deck/kind-${k[0]}.webp`)); what = `${k[1]}, ${d.src.pages.length} ${d.src.pages.length === 1 ? "page" : "pages"}`; }
   art.setAttribute("aria-hidden", "true"); b.appendChild(art);
   const nm = d.kind === "deck" ? d.name : postTitle(d.src);
   if(d.kind === "post" && nm !== d.src.name) what = `${d.src.name} · ${what}`;
