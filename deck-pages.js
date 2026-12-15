@@ -41,7 +41,7 @@ function foot(o){ o = o||{};
 function lockup(k, light, center){
   const c = CTX.client, h = 34*k, col = light ? "#fcfcf4" : "#2b2c30";
   const client = c.logo || CTX.sample
-    ? (light ? `<div style="flex:none;background:#fcfcf4;border-radius:4px;padding:${10*k}px ${16*k}px;display:flex;align-items:center;min-height:${58*k}px">${clientLogo(h)}</div>` : `<div style="flex:none;display:flex;align-items:center">${clientLogo(h)}</div>`)
+    ? (light ? `<div style="flex:none;background:#fcfcf4;border-radius:4px;padding:${6*k}px ${12*k}px;display:flex;align-items:center;height:${40*k}px;box-sizing:border-box">${clientLogo(28*k)}</div>` : `<div style="flex:none;display:flex;align-items:center">${clientLogo(h)}</div>`)
     : C("client", c.name, "", `font:500 ${22*k}px/1.1 FT,serif;color:${col}`);
   return `<div style="display:flex;flex-direction:column;gap:${12*k}px;${center ? "align-items:center" : ""}">
     <div style="display:flex;align-items:center;gap:${22*k}px;color:${col}"><div class="logo" style="width:${128*k}px;flex:none">${window.DK_LOGO||""}</div><i style="width:1.5px;height:${40*k}px;background:currentColor;opacity:.35;flex:none"></i>${client}</div>
@@ -211,7 +211,7 @@ def({id:"success", name:"Success measures", group:"The terms", variants:[{k:"til
     fine:"Baseline taken in weeks 1 and 2 and agreed in writing before the targets apply."}),
   render(d){
     const gc = `grid-template-columns:${WC(3)}px ${WC(1)+40}px ${WC(2)-40}px ${WC(4)}px 1fr;gap:${G}px`;
-    const tiles = LI("kpis", d.kpis.slice(0,3), (p,i,k) => `<div class="card" style="padding:30px 32px;height:100%"><div style="display:flex;align-items:baseline;gap:18px">${T(k+".base", p.base, "figS", "color:var(--mu)")}<span class="h3" style="color:var(--mu)">→</span>${T(k+".target", p.target, "figS")}</div>${T(k+".unit", p.unit, "labS", "margin-top:12px;color:var(--mark)")}${T(k+".line", p.line, "sm", "margin-top:14px")}</div>`, "row3", "");
+    const tiles = LI("kpis", d.kpis.slice(0,3), (p,i,k) => `<div class="card" style="padding:30px 32px;height:100%"><div style="display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px">${T(k+".base", p.base, "figS", "color:var(--mu)")}<span class="h3" style="color:var(--mu)">→</span>${T(k+".target", p.target, "figS")}</div>${T(k+".unit", p.unit, "labS", "margin-top:12px;color:var(--mark)")}${T(k+".line", p.line, "sm", "margin-top:14px")}</div>`, "row3", "");
     const table = `<div style="display:grid;${gc};margin-top:40px" class="labS">${d.cols.map((t,i) => T("cols."+i, t, "", "color:var(--mu)")).join("")}</div>` + LI("kpis", d.kpis, (p,i,k) => `<div style="display:grid;${gc};height:100%;padding-top:16px;align-items:start">${T(k+".name", p.name, "bm")}${T(k+".base", p.base, "h4", "color:var(--mu)")}${T(k+".target", p.target, "h4")}${T(k+".how", p.how, "sm", "color:var(--mu)")}${T(k+".owner", p.owner, "sm")}</div>`, "stack", "flex:1;margin-top:8px");
     return rh() + body(d, tiles + table) + foot({fine:d.fine});
   }});

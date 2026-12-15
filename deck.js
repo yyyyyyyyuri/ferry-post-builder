@@ -684,7 +684,7 @@ let CHECKS = [], ckLast = -1; const GENERIC_HEAD = "We are building the future o
 function checkPage(i){
   const pw = $$(".pw")[i]; if(!pw) return false; let over = false;
   $$(".main,.col", pw).forEach(m => { const o = m.scrollHeight > m.clientHeight + 3; m.classList.toggle("over", o); if(o) over = true; });
-  $$(".card", pw).forEach(c => { if(c.scrollHeight > c.clientHeight + 3 && getComputedStyle(c).overflow !== "visible") over = true; });
+  $$(".card", pw).forEach(c => { if(c.scrollHeight > c.clientHeight + 3 && getComputedStyle(c).overflow !== "visible") over = true; const cr = c.getBoundingClientRect(); if(cr.width && $$(".t", c).some(t => { const r = t.getBoundingClientRect(); return r.width && r.right > cr.right + 2; })) over = true; });
   const pg = $(".pg", pw), pr = pg.getBoundingClientRect();
   $$(".t", pg).forEach(t => { const r = t.getBoundingClientRect(); if(r.height && (r.bottom > pr.bottom - 2 || r.right > pr.right + 2)) over = true; });
   const mks = $$(".mk .t", pw).map(t => t.getBoundingClientRect()); if(mks.some((a, x) => mks.some((b, y) => y > x && a.right > b.left - 4 && b.right > a.left - 4))) over = true;
