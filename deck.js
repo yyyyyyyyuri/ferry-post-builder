@@ -1,12 +1,12 @@
 /* Ferry sales decks: one-pagers, decks and proposals for one client, editable in place, downloaded as PowerPoint or PDF.
    Client details come in as text the person's own AI writes from their notes. Nothing leaves this browser. */
 (function(){
-const {PAGES, KINDS, render, W, H, esc, dims} = window.DECK;
+const {PAGES, KINDS, render, W, H, esc, dims, FREE} = window.DECK;
 const $ = (s, r) => (r||document).querySelector(s), $$ = (s, r) => [...(r||document).querySelectorAll(s)];
 const KEY = "ferry-decks-v1", ME = "ferry-deck-me";
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clone = o => JSON.parse(JSON.stringify(o));
-const ICON = {back:'<path d="M15 6l-6 6 6 6"/>', plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>', up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+const ICON = {undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', back:'<path d="M15 6l-6 6 6 6"/>', plus:'<path d="M12 5v14M5 12h14"/>', minus:'<path d="M5 12h14"/>', up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>', trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   dl:'<path d="M12 4v12M6 10l6 6 6-6M5 20h14"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-5 8-5s6.5 1 8 5"/>', check:'<path d="M5 12l5 5 9-10"/>',
   warn:'<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', pages:'<rect x="4" y="4" width="7" height="16" rx="1.5"/><path d="M14 6h6M14 10h6M14 14h6M14 18h6"/>', img:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>'};
@@ -27,6 +27,7 @@ let DECKS = []; try{ DECKS = JSON.parse(localStorage.getItem(KEY)) || []; }catch
 let me = {name:"", role:"", email:""}; try{ me = Object.assign(me, JSON.parse(localStorage.getItem(ME)) || {}); }catch(e){}
 let deck = null, view = "home";
 function persist(keepTime){
+  if(typeof keepUndo === "function") keepUndo();
   if(deck && !keepTime) deck.updated = Date.now();
   try{ localStorage.setItem(KEY, JSON.stringify(DECKS)); return true; }
   catch(e){ toast("This browser has run out of room. Use smaller pictures, or delete decks you no longer need."); return false; }
@@ -41,7 +42,8 @@ async function saveThumb(){ clearTimeout(thumbSaveT); if(!deck || !window.htmlTo
 function savedNote(){ clearTimeout(thumbSaveT); thumbSaveT = setTimeout(saveThumb, 4000); const n = $("#eSaved"); if(n){ n.textContent = "Saved in this browser"; n.classList.add("on"); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove("on"), 1800); } }
 /* undo: a snapshot before each change to the structure of the deck */
 let UNDO = [];
-function snap(){ if(!deck) return; UNDO.push(state()); REDO = []; if(UNDO.length > 60) UNDO.shift(); }
+function snap(){ if(!deck) return; UNDO.push(state()); REDO = []; if(UNDO.length > 60) UNDO.shift(); keepUndo(); }
+function keepUndo(){ if(!deck) return; try{ sessionStorage.setItem("ferry-deck-undo-" + deck.id, JSON.stringify(UNDO.slice(-25))); }catch(e){} }
 let REDO = [];
 const state = () => JSON.stringify({pages:deck.pages, client:deck.client, rep:deck.rep, weeks:deck.weeks, fixes:deck.fixes, name:deck.name, date:deck.date});
 function restore(st, msg){ const keep = sel; Object.assign(deck, JSON.parse(st)); persist(); renderEditor(); setTimeout(() => goPage(Math.min(keep, deck.pages.length-1)), 30); toast(msg); }
@@ -69,14 +71,16 @@ function ctxFor(d, i){
 }
 function srcOf(v){ if(!v) return null; if(v.up) return (deck && deck.assets && deck.assets[v.up]) || null; const it = LIBMAP[v.id]; return it ? it.src : null; }
 const tokens = c => ({S:c.short||c.name||"[Client]", C:c.name||"[Client]", U:c.unit||"[the unit]", sample:false});
-function newPage(t, v, c, sample, kind){
+function newPage(t, v, c, sample, kind, preset){
   const P = PAGES[t]; const tk = Object.assign(tokens(c), {sample:!!sample, docLower:(kind?kind.doc:"proposal").toLowerCase()});
-  return {id:uid(), t, v: v || P.variants[0].k, d: P.data(tk)};
+  return {id:uid(), t, v: v || P.variants[0].k, d: P.data(tk, preset)};
 }
+const PRESET_NAMES = Object.fromEntries(Object.entries(FREE.presets({})).map(([k, v]) => [k, v.name]));
+function pageName(p){ const P = PAGES[p.t]; if(!P.free) return P.name; if(p.d.preset === "brochure") return "One-pager"; return PRESET_NAMES[p.d.preset] || "Page"; }
 function pageHTML(d, p, i){ return render(p, ctxFor(d, i)); }
 function thumb(d, p, i, w){
   const D = dims(p), bh = Math.round(w * H / W), s = D.portrait ? bh / D.h : w / W, el = document.createElement("div"); el.className = "thumb"; el.setAttribute("aria-hidden", "true"); el.style.width = Math.round(D.w*s) + "px"; el.style.height = Math.round(D.h*s) + "px";
-  el.innerHTML = pageHTML(d, p, i); el.firstElementChild.style.transform = `scale(${s})`; return el;
+  el.innerHTML = pageHTML(d, p, i); $$(".fadd", el).forEach(x => x.remove()); el.firstElementChild.style.transform = `scale(${s})`; return el;
 }
 function toast(msg, act, fn, ms){
   $$(".toast").forEach(t => t.remove());
@@ -152,7 +156,7 @@ function copyDeck(d){ const c = clone(d); c.id = uid(); c.name = d.name.replace(
 function makeDeck(kindId, client, sample){
   const k = KINDS.find(x => x.id === kindId);
   const d = {id:uid(), kind:kindId, client:Object.assign({name:"", short:"", unit:"", logo:null}, client), rep:Object.assign({}, me), date:today(), sample:!!sample, weeks:6, fixes:5, assets:{}, updated:Date.now()};
-  d.pages = k.pages.map(([t, v]) => newPage(t, v, d.client, sample, k));
+  d.pages = k.pages.map(([t, v, pr]) => newPage(t, v, d.client, sample, k, pr));
   d.name = `${d.client.name || "Untitled"}, ${lowerName(k)}`;
   return d;
 }
@@ -222,17 +226,19 @@ let setupState = null;
 function renderSetup(kindId){
   view = "setup";
   const k = KINDS.find(x => x.id === kindId); document.title = `New ${lowerName(k)} · Ferry library creator`;
-  setupState = setupState && setupState.kind === kindId ? setupState : {kind:kindId, way:"ai", reply:"", client:{name:"", short:"", unit:""}, date:today()};
-  const S = setupState;
+  setupState = setupState && setupState.kind === kindId ? setupState : {kind:kindId, way:"ai", reply:"", step:1, client:{name:"", short:"", unit:"", logo:null}, date:today()};
+  const S = setupState, two = k.id !== "onepager"; if(!two){ S.way = "blank"; S.step = 1; }
   $("#app").innerHTML = `<div class="wrap"><div class="h-wrap setup">
     <nav class="h-nav"><button class="btn ghost" id="sBack" type="button">${ic("back")}<span>Library</span></button></nav>
     <h1>New ${esc(lowerName(k))}</h1><p class="lede">${esc(k.about)}</p>
-    <div class="box"><h2>Who is it for?</h2>
+    ${two ? `<ol class="stepper" aria-label="Steps"><li aria-current="${S.step===1?"step":"false"}"><i>1</i>The client and you</li><li aria-current="${S.step===2?"step":"false"}"><i>2</i>How to fill it in</li></ol>` : ""}
+    <div class="box" id="s1" ${S.step===1?"":"hidden"}><h2>Who is it for?</h2>
       <div class="fields">
         <label class="f" id="fName">Client<input id="cName" autocomplete="off" placeholder="e.g. Northgate Chemicals" value="${esc(S.client.name)}"><small>Their full company name, as it should appear on the cover.</small></label>
         <label class="f">Short name<input id="cShort" autocomplete="off" placeholder="e.g. Northgate" value="${esc(S.client.short)}"><small>How you name them in a sentence.</small></label>
-        <label class="f">Site or unit<input id="cUnit" autocomplete="off" placeholder="e.g. Unit 3" value="${esc(S.client.unit)}"><small>Where the work starts. Leave it empty if you don’t know yet.</small></label>
-        <label class="f">Date on the cover<input id="cDate" type="date" value="${esc(S.date)}"></label>
+        <label class="f" ${two ? "" : "hidden"}>Site or unit<input id="cUnit" autocomplete="off" placeholder="e.g. Unit 3" value="${esc(S.client.unit)}"><small>Where the work starts. Leave it empty if you don’t know yet.</small></label>
+        <label class="f" ${two ? "" : "hidden"}>Date on the cover<input id="cDate" type="date" value="${esc(S.date)}"></label>
+        <div class="f wide"><b>Their logo</b><div class="logo-up" id="lgW"></div><small>A PNG or SVG with a clear background works best. You can add it later too.</small></div>
       </div>
       <h2 style="margin-top:26px">You <small>Remembered in this browser for next time</small></h2>
       <div class="fields">
@@ -241,25 +247,37 @@ function renderSetup(kindId){
         <label class="f wide">Email<input id="mEmail" type="email" autocomplete="email" placeholder="name@deployferry.io" value="${esc(me.email)}"></label>
       </div>
     </div>
-    <div class="box"><h2>What do you know about them?</h2>
-      <div class="ways" role="group" aria-label="How to fill it in">
-        <button type="button" class="way" data-w="ai" aria-pressed="${S.way==="ai"}"><b>Use your own AI</b><span>Your AI reads your notes and writes the details. Recommended.</span></button>
-        <button type="button" class="way" data-w="blank" aria-pressed="${S.way==="blank"}"><b>Fill it in on the pages</b><span>Start with placeholders in [brackets] and type over them.</span></button>
-        <button type="button" class="way" data-w="sample" aria-pressed="${S.way==="sample"}"><b>Try the sample client</b><span>A made-up chemicals plant, to see how it all works.</span></button>
+    ${two ? `<div class="box" id="s2" ${S.step===2?"":"hidden"}><h2>How do you want to fill it in?</h2>
+      <p class="note" style="margin:8px 0 0">Ferry’s side is already written. This is about the client’s side: their problem, their numbers, what happens next.</p>
+      <div class="ways" role="radiogroup" aria-label="How to fill it in">
+        <button type="button" role="radio" class="way" data-w="ai" aria-checked="${S.way==="ai"}" aria-pressed="${S.way==="ai"}"><b>From my notes</b><span>Your AI turns your call notes into the client’s side. You paste its answer back here.</span></button>
+        <button type="button" role="radio" class="way" data-w="blank" aria-checked="${S.way==="blank"}" aria-pressed="${S.way==="blank"}"><b>I’ll type it in</b><span>You get the pages with [brackets] where the client’s details go, and type over them.</span></button>
       </div>
       <div id="wayBody"></div>
-    </div>
-    <div class="go"><button class="btn primary" id="sGo" type="button">Make the ${esc(lowerName(k))}</button></div>
+    </div>` : ""}
+    <div class="go">${two && S.step === 2 ? `<button class="btn" id="sPrev" type="button">${ic("back")}<span>Back</span></button>` : `<button class="btn ghost" id="sEx" type="button">Just looking? See an example</button>`}<span class="sp"></span>
+      ${two && S.step === 1 ? `<button class="btn primary" id="sNext" type="button">Next: how to fill it in</button>` : `<button class="btn primary" id="sGo" type="button">Make the ${esc(lowerName(k))}</button>`}</div>
   </div></div>`;
   const sync = () => { S.client.name = $("#cName").value.trim(); S.client.short = $("#cShort").value.trim(); S.client.unit = $("#cUnit").value.trim(); S.date = $("#cDate").value || today();
     me = {name:$("#mName").value.trim(), role:$("#mRole").value.trim(), email:$("#mEmail").value.trim()}; try{ localStorage.setItem(ME, JSON.stringify(me)); }catch(e){} };
-  $$(".setup input").forEach(i => { i.addEventListener("input", sync); i.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); $("#sGo").click(); } }); });
+  $$(".setup input").forEach(i => { i.addEventListener("input", sync); i.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); ($("#sNext") || $("#sGo")).click(); } }); });
+  const drawLogo = () => { const w = $("#lgW"); w.innerHTML = `${S.client.logo ? `<img src="${esc(S.client.logo)}" alt="Their logo">` : `<span class="note">No logo yet. Their name is used instead.</span>`}<button class="btn sm" id="lgB" type="button">${ic("img")}<span>${S.client.logo ? "Replace" : "Upload their logo"}</span></button><input type="file" id="lgI" accept="image/png,image/svg+xml,image/jpeg,image/webp" hidden>${S.client.logo ? `<button class="btn sm ghost" id="lgX" type="button">Remove</button>` : ""}`;
+    $("#lgB").onclick = () => $("#lgI").click();
+    $("#lgI").onchange = async e => { const f = e.target.files[0]; if(!f) return; S.client.logo = f.type === "image/svg+xml" ? await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.readAsDataURL(f); }) : await shrink(f, 700, true); drawLogo(); $("#lgB").focus(); };
+    const x = $("#lgX"); if(x) x.onclick = () => { S.client.logo = null; drawLogo(); $("#lgB").focus(); }; };
+  drawLogo();
+  const needName = () => { if(S.client.name) return true; const f = $("#fName"); f.classList.add("err"); if(!$(".errm", f)) f.insertAdjacentHTML("beforeend", `<span class="errm">Add the client’s name.</span>`); $("#cName").focus(); return false; };
+  const nx = $("#sNext"); if(nx) nx.onclick = () => { sync(); if(!needName()) return; S.step = 2; renderSetup(kindId); setTimeout(() => { const h = $("#s2 h2"); if(h){ h.tabIndex = -1; h.focus(); } }, 30); };
+  const pv = $("#sPrev"); if(pv) pv.onclick = () => { S.step = 1; renderSetup(kindId); setTimeout(() => $("#cName").focus(), 30); };
+  const ex = $("#sEx"); if(ex) ex.onclick = () => { sync(); const d = makeDeck(k.id, {name:"Northgate Chemicals", short:"Northgate", unit:"Unit 3"}, true); d.date = S.date; d.rep = Object.assign({}, me); DECKS.push(d); persist(); setupState = null; openDeck(d.id); };
   $("#cName").addEventListener("input", () => { const sh = $("#cShort"); if(!sh.dataset.touched){ sh.value = $("#cName").value.trim().split(/\s+/)[0] || ""; sync(); } });
   $("#cShort").addEventListener("input", e => e.target.dataset.touched = "1");
   $("#sBack").onclick = () => renderHome();
-  $$(".way").forEach(b => b.onclick = () => { sync(); S.way = b.dataset.w; $$(".way").forEach(x => x.setAttribute("aria-pressed", x === b)); drawWay(); });
+  $$(".way").forEach((b, n, all) => { b.tabIndex = b.getAttribute("aria-checked") === "true" ? 0 : -1; b.onkeydown = e => { if(!/Arrow(Left|Right|Up|Down)/.test(e.key)) return; e.preventDefault(); const o = all[(n + (/Right|Down/.test(e.key) ? 1 : all.length - 1)) % all.length]; o.click(); o.focus(); }; });
+  if(!$$(".way").some(b => b.tabIndex === 0) && $(".way")) $(".way").tabIndex = 0;
+  $$(".way").forEach(b => b.onclick = () => { $$(".way").forEach(x => x.tabIndex = x === b ? 0 : -1); sync(); S.way = b.dataset.w; $$(".way").forEach(x => { x.setAttribute("aria-pressed", x === b); x.setAttribute("aria-checked", x === b); }); drawWay(); });
   function drawWay(){
-    const wb = $("#wayBody");
+    const wb = $("#wayBody"); if(!wb) return;
     if(S.way === "ai"){
       wb.innerHTML = `<div class="steps">
         <div class="step"><i>1</i><div><b>Copy the prompt</b><p class="note">It tells your AI exactly what to fill in, and to put anything it doesn’t know in [brackets].</p><button class="btn" id="cpP" type="button">${ic("copy")}<span>Copy the prompt</span></button></div></div>
@@ -285,10 +303,11 @@ function renderSetup(kindId){
     }
   }
   drawWay();
-  $("#sGo").onclick = () => {
+  const go = $("#sGo"); if(go) go.onclick = () => {
     sync();
     let info = null;
     if(S.way === "sample"){ const d = makeDeck(k.id, {name:"Northgate Chemicals", short:"Northgate", unit:"Unit 3"}, true); d.date = S.date; d.rep = Object.assign({}, me); DECKS.push(d); persist(); setupState = null; return openDeck(d.id); }
+    if(S.way === "ai" && !S.reply.trim() && !S.okEmpty){ const mm = modal(`<div class="m-head"><h2>No reply pasted yet</h2></div><div class="m-body"><p style="margin:0">Without your AI’s reply, the client’s side starts as [brackets] for you to type over.</p></div><div class="m-foot"><button class="btn" data-close type="button">Paste a reply first</button><button class="btn primary" id="eY" type="button">Make it with blanks</button></div>`, "sm"); $("#eY", mm.el).onclick = () => { mm.close(); S.okEmpty = true; go.click(); }; return; }
     if(S.way === "ai" && S.reply.trim()){ const p = parseReply(S.reply); if(p.err){ $("#reply").focus(); return toast(p.err); } info = p.info; }
     if(!S.client.name){ const f = $("#fName"); f.classList.add("err"); if(!$(".errm", f)) f.insertAdjacentHTML("beforeend", `<span class="errm">Add the client’s name.</span>`); $("#cName").focus(); return; }
     const d = makeDeck(k.id, Object.assign({}, S.client, {short:S.client.short || S.client.name.split(/\s+/)[0]}), false);
@@ -300,7 +319,7 @@ function renderSetup(kindId){
 
 /* ---------- editor ---------- */
 let sel = 0, scale = .6;
-function openDeck(id){ deck = DECKS.find(d => d.id === id); setTimeout(() => { if(deck && !deck.thumb) saveThumb(); }, 1500); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; history.replaceState(null, "", "#" + deck.id); renderEditor(); }
+function openDeck(id){ deck = DECKS.find(d => d.id === id); setTimeout(() => { if(deck && !deck.thumb) saveThumb(); }, 1500); if(!deck) return renderHome(); $$(".toast").forEach(t => t.remove()); view = "editor"; sel = 0; UNDO = []; try{ UNDO = JSON.parse(sessionStorage.getItem("ferry-deck-undo-" + deck.id) || "[]"); }catch(e){ UNDO = []; } history.replaceState(null, "", "#" + deck.id); renderEditor(); }
 function renderEditor(){
   const k = kindOf(deck); document.title = `${deck.name} · Ferry library creator`;
   $("#app").innerHTML = `<div id="editor">
@@ -309,12 +328,15 @@ function renderEditor(){
       <input class="name" id="eName" value="${esc(deck.name)}" aria-label="Name of this ${esc(lowerName(k))}">
       <span class="saved" id="eSaved" aria-live="polite"></span>
       <span class="sp"></span>
+      <button class="btn ghost iconbtn" id="eUndo" type="button" title="Undo (⌘Z)" aria-label="Undo">${ic("undo")}</button>
+      <button class="btn ghost iconbtn" id="eRedo" type="button" title="Redo (⇧⌘Z)" aria-label="Redo">${ic("redo")}</button>
       <button class="btn ghost" id="eCopy" type="button" title="Make a copy of this deck">${ic("copy")}<span class="lbl2">Make a copy</span></button>
       <button class="btn ghost" id="eWho" type="button">${ic("user")}<span>Client and you</span></button>
       <span id="eCheck"></span>
       <button class="btn primary" id="eDl" type="button">${ic("dl")}<span>Download</span></button></header>
     <aside class="e-side"><h3>Pages</h3><div class="plist" id="pl"></div><button class="btn" id="eAdd" type="button" style="width:100%;margin-top:12px;justify-content:center">${ic("plus")}<span>Add a page</span></button></aside>
     <main class="e-main" id="em"></main></div>`;
+  $("#eUndo").onclick = () => undo(); $("#eRedo").onclick = () => redo();
   $("#eSide").onclick = () => $("#editor").classList.toggle("side");
   $("#eCopy").onclick = () => { flush(); const c = copyDeck(deck); openDeck(c.id); toast(`This is a copy: “${c.name}”. The original is unchanged.`); };
   $("#eBack").onclick = async () => { flush(); await saveThumb(); renderHome(); };
@@ -340,8 +362,8 @@ function drawList(){
   deck.pages.forEach((p, i) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "pitem"; b.draggable = true; b.dataset.i = i;
     b.innerHTML = `<span class="n">${i+1}</span>`; const w = document.createElement("div"); w.appendChild(thumb(deck, p, i, 190));
-    w.insertAdjacentHTML("beforeend", `<small>${esc(PAGES[p.t].name)}</small>`); b.appendChild(w);
-    b.onclick = () => { goPage(i); if(innerWidth <= 1100) $("#editor").classList.remove("side"); };
+    w.insertAdjacentHTML("beforeend", `<small>${esc(pageName(p))}</small>`); b.appendChild(w);
+    b.onclick = e => { goPage(i); if(innerWidth <= 1100) $("#editor").classList.remove("side"); if(e.detail === 0) setTimeout(() => { const t = $(`.pw[data-i="${i}"] .pg .t:not(.cx), .pw[data-i="${i}"] .pg .fadd`); if(t) t.focus({preventScroll:true}); }, 450); };
     b.addEventListener("dragstart", e => { e.dataTransfer.setData("text/plain", String(i)); e.dataTransfer.effectAllowed = "move"; });
     b.addEventListener("dragover", e => { e.preventDefault(); b.classList.add("drop"); });
     b.addEventListener("dragleave", () => b.classList.remove("drop"));
@@ -353,14 +375,16 @@ function markSel(){ $$(".pitem").forEach((b,i) => b.setAttribute("aria-current",
 function goPage(i, focusKey){ sel = i; markSel(); const pw = $$(".pw")[i]; if(pw) pw.scrollIntoView({block:"start", behavior:"smooth"}); if(focusKey) setTimeout(() => focusText(i, focusKey), 350); }
 function pageBlock(p, i){
   const P = PAGES[p.t], pw = document.createElement("section"); pw.className = "pw"; const D = dims(p); pw.style.width = Math.round(Math.max(D.w, 900)*scale) + "px"; pw.dataset.i = i;
-  const vs = P.variants.length > 1 ? `<span class="seg" role="group" aria-label="Layout">${P.variants.map(v => `<button type="button" data-v="${v.k}" aria-pressed="${v.k===p.v}">${esc(v.name)}</button>`).join("")}</span>` : "";
+  const vs = P.variants.length > 1 && !P.free ? `<span class="seg" role="group" aria-label="Layout">${P.variants.map(v => `<button type="button" data-v="${v.k}" aria-pressed="${v.k===p.v}">${esc(v.name)}</button>`).join("")}</span>` : "";
   const extra = p.t === "plan" ? `<label class="wk">Weeks <input type="number" min="2" max="16" value="${+deck.weeks||6}" aria-label="Length of the Proof of Concept, in weeks"></label><button class="btn sm" data-a="mark" type="button">${ic("plus")}<span>Decision</span></button>` : "";
-  pw.innerHTML = `<div class="ptools"><span class="lbl"><em>${i+1}</em>${esc(P.name)}</span>${vs}${extra}<span class="lslot" aria-live="polite"></span><span class="sp"></span>
+  pw.innerHTML = `<div class="ptools"><span class="lbl"><em>${i+1}</em>${esc(pageName(p))}</span>${vs}${extra}<span class="lslot" aria-live="polite"></span><span class="sp"></span>
     <button class="btn sm ghost iconbtn" data-a="up" type="button" title="Move up" aria-label="Move page up" ${i===0?"disabled":""}>${ic("up")}</button>
     <button class="btn sm ghost iconbtn" data-a="down" type="button" title="Move down" aria-label="Move page down" ${i===deck.pages.length-1?"disabled":""}>${ic("down")}</button>
     <button class="btn sm ghost iconbtn" data-a="dup" type="button" title="Duplicate" aria-label="Duplicate page">${ic("copy")}</button>
     <button class="btn sm ghost iconbtn" data-a="del" type="button" title="Delete" aria-label="Delete page" ${deck.pages.length===1?"disabled":""}>${ic("trash")}</button></div>
-    <div class="pframe ed" style="width:${Math.round(D.w*scale)}px;height:${Math.round(D.h*scale)}px"></div><div class="pwarn" hidden></div>`;
+    ${P.free ? `<div class="fbar" aria-live="polite"></div>` : ""}
+    <div class="pframe ed" style="width:${Math.round(D.w*scale)}px;height:${Math.round(D.h*scale)}px"></div><div class="pwarn" hidden></div>
+    ${P.free ? `<button class="btn sm faddrow" type="button">${ic("plus")}<span>Add a row</span></button>` : ""}`;
   $$(".seg button", pw).forEach(b => b.onclick = () => { if(p.v === b.dataset.v) return; snap(); p.v = b.dataset.v; persist(); redrawPage(i); drawThumb(i); runChecks(); });
   const wk = $(".wk input", pw); if(wk){ const commit = () => { const before = state(); if(setLength(deck, wk.value)){ UNDO.push(before); REDO = []; persist(); drawAll(); goPage(i); toast(`The Proof of Concept is now ${deck.weeks} weeks on every page that mentions it. Text you typed yourself stays as you wrote it.`, "Undo", undo, 12000); } else wk.value = deck.weeks || 6; };
     wk.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); commit(); } }); wk.addEventListener("blur", commit); }
@@ -368,8 +392,9 @@ function pageBlock(p, i){
     if(a === "up") movePage(i, i-1); if(a === "down") movePage(i, i+1);
     if(a === "mark"){ snap(); const ms = p.d.marks = p.d.marks || []; if(ms.length >= 4){ UNDO.pop(); return toast("The timeline holds four decisions at most."); } const n = +deck.weeks||6, used = ms.map(m => +m.week); let w = [n, Math.ceil(n/2), 1, 2, 3, 4, 5, 6, 7, 8].find(x => x <= n && !used.includes(x)) || n; ms.push({week:w, label:"[Decision]"}); ms.sort((a,b) => a.week - b.week); persist(); redrawPage(i); drawThumb(i); runChecks(); const t = $(`.pw[data-i="${i}"] .mk .t`); const j = ms.findIndex(m => m.week === w && m.label === "[Decision]"); focusText(i, `marks.${j}.label`); }
     if(a === "dup"){ snap(); const c = clone(p); c.id = uid(); deck.pages.splice(i+1, 0, c); persist(); drawAll(); goPage(i+1); toast("Page duplicated. The copy is right below.", "Undo", undo); }
-    if(a === "del"){ snap(); const gone = deck.pages.splice(i, 1)[0]; persist(); drawAll(); toast(`Deleted “${PAGES[gone.t].name}”.`, "Undo", undo, 9000); } });
+    if(a === "del"){ snap(); const gone = deck.pages.splice(i, 1)[0]; persist(); drawAll(); toast(`Deleted “${pageName(gone)}”.`, "Undo", undo, 9000); } });
   fillFrame(pw, p, i);
+  if(P.free){ fBar(pw, p, i); $(".faddrow", pw).onclick = e => fAddRow(e.currentTarget, p, i); }
   pw.addEventListener("mousedown", () => { if(sel !== i){ sel = i; markSel(); } });
   return pw;
 }
@@ -413,18 +438,116 @@ function wirePage(pw, p, i){
   pg.addEventListener("keydown", e => { if((e.key === "Enter" || e.key === " ") && e.target.getAttribute("role") === "button"){ e.preventDefault(); e.target.click(); } });
   pg.addEventListener("keydown", e => { const t = e.target.closest(".t"); if(!t) return;
     if(e.key === "Enter" && !t.classList.contains("lines") && !e.shiftKey){ e.preventDefault(); t.blur(); }
-    if(e.key === "Escape") t.blur(); });
+    if(e.key === "Escape"){ t.blur(); if(P.free){ const f = $(".fbar [data-f=size][aria-pressed=true]", pw) || $(".fbar button:not([disabled])", pw); if(f){ e.preventDefault(); f.focus(); } } } });
   pg.addEventListener("paste", e => { const t = e.target.closest(".t"); if(!t) return; e.preventDefault(); const s = (e.clipboardData || window.clipboardData).getData("text/plain"); document.execCommand("insertText", false, t.classList.contains("lines") ? s : s.replace(/\s*\n\s*/g, " ")); });
   pg.addEventListener("click", e => {
+    if(P.free){ const fa = e.target.closest(".fadd"); if(fa){ const [r, c] = fa.dataset.add.split(".").map(Number); fSelect(i, r, c, null); return fAddMenu(fa, p, i, r, c, 0); }
+      const fb = e.target.closest(".fb");
+      if(fb){ const m = /^rows\.(\d+)\.cells\.(\d+)\.items\.(\d+)$/.exec(fb.dataset.b); const same = m && FSEL && FSEL.i === i && FSEL.R === +m[1] && FSEL.C === +m[2] && FSEL.I === +m[3];
+        if(m && !same){ fSelect(i, +m[1], +m[2], +m[3]); if(e.target.closest(".im")) return; } }
+      else { const fc = e.target.closest(".fc"); if(fc){ const m = /^rows\.(\d+)\.cells\.(\d+)$/.exec(fc.dataset.c); if(m) fSelect(i, +m[1], +m[2], null); return; }
+        const fr = e.target.closest(".fr"); if(fr){ fSelect(i, +fr.dataset.r, 0, null); return; } } }
     const cx = e.target.closest(".cx,.clogo"); if(cx){ return clientPanel(cx.dataset.goto === "rep" ? "rep" : cx.classList.contains("clogo") ? "logo" : "client"); }
     const bar = e.target.closest("[data-bar]"); if(bar){ return barPop(bar, p, i); }
     const mk = e.target.closest("[data-mark]"); if(mk && !e.target.closest(".t")){ return markPop(mk, p, i); }
     const im = e.target.closest(".im"); if(im && !e.target.closest(".t")){ return pickImage(p, i, im.dataset.im, im.dataset.fit); }
   });
-  pg.addEventListener("focusin", e => { const li = e.target.closest(".li"); if(li) showListBar(pw, p, i, li); });
+  pg.addEventListener("focusin", e => { const li = e.target.closest(".li"); if(li) showListBar(pw, p, i, li);
+    if(P.free && Date.now() - pointerAt > 400){ const fb = e.target.closest(".fb"); if(fb){ const m = /^rows\.(\d+)\.cells\.(\d+)\.items\.(\d+)$/.exec(fb.dataset.b); if(m && !(FSEL && FSEL.i === i && FSEL.R === +m[1] && FSEL.C === +m[2] && FSEL.I === +m[3])) fSelect(i, +m[1], +m[2], +m[3]); } } });
   pg.addEventListener("mousedown", e => { const li = e.target.closest(".li"); if(li && P.lists) showListBar(pw, p, i, li); });
 }
-function listRule(P, key){ if(!P.lists) return null; if(P.lists[key]) return P.lists[key]; for(const k in P.lists){ if(k.includes("*") && new RegExp("^" + k.replace(/\./g, "\\.").replace("*", "\\d+") + "$").test(key)) return P.lists[k]; } return null; }
+/* ---------- build your own: block, column and row controls, as in the post builder ---------- */
+let FSEL = null; // {i, R, C, I}; I is null when a column (or an empty row) is selected
+const FCOL_OPTS = [["1","One column"],["2","Two columns"],["3","Three columns"],["4","Four columns"],["1-2","Narrow, then wide"],["2-1","Wide, then narrow"]];
+const FCOL_DOWN = {"2":"1","3":"2","4":"3","1-2":"1","2-1":"1"};
+const colIcon = c => { const w = {"1":[1],"2":[1,1],"3":[1,1,1],"4":[1,1,1,1],"1-2":[1,2],"2-1":[2,1]}[c], sum = w.reduce((a,b)=>a+b,0); let x = 2;
+  return `<svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true">${w.map(n => { const ww = (26 - (w.length-1)*2) * n / sum, r = `<rect x="${x}" y="2" width="${ww}" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>`; x += ww + 2; return r; }).join("")}</svg>`; };
+const bname = it => (FREE.BLOCKS[it.t] || {name:"Block"}).name;
+function fSetCols(row, c){ const n = FREE.NCOL[c] || 1, was = row.cells.length; row.cols = c; row.cells = row.cells || [];
+  while(row.cells.length < n) row.cells.push({items:[]});
+  let moved = 0;
+  if(row.cells.length > n){ const extra = row.cells.splice(n); extra.forEach(x => { moved += (x.items||[]).length; row.cells[n-1].items.push(...(x.items||[])); }); }
+  return moved; }
+function fSelect(i, R, C, I, focusSel){ FSEL = R == null ? null : {i, R, C, I}; const pw = $$(".pw")[i]; if(!pw) return;
+  $$(".fb.on,.fc.on,.fr.on", pw).forEach(x => x.classList.remove("on"));
+  if(FSEL){ const el = I == null ? $(`.fc[data-c="rows.${R}.cells.${C}"]`, pw) : $(`.fb[data-b="rows.${R}.cells.${C}.items.${I}"]`, pw); if(el) el.classList.add("on"); }
+  fBar(pw, deck.pages[i], i, focusSel); }
+function fChange(i, keepSel, focusSel){ persist(); redrawPage(i); drawThumb(i); runChecks(); const s = FSEL; if(keepSel && s && s.i === i) fSelect(i, s.R, s.C, s.I, focusSel); else { FSEL = null; const pw = $$(".pw")[i]; if(pw) fBar(pw, deck.pages[i], i); } }
+function fBar(pw, p, i, focusSel){
+  const bar = $(".fbar", pw); if(!bar) return;
+  const s = FSEL && FSEL.i === i ? FSEL : null, rows = p.d.rows;
+  if(!s || !rows[s.R]){ bar.innerHTML = `<p class="fhint">Click anything on the page to change it. Click an empty space in a row to change the row or its columns.</p>`; return; }
+  const row = rows[s.R], n = FREE.NCOL[row.cols] || 1, cell = row.cells[s.C] || {items:[]}, it = s.I == null ? null : cell.items[s.I];
+  const B = it ? (FREE.BLOCKS[it.t] || {name:"Block"}) : null, sizes = B && B.sizes ? Object.keys(B.sizes) : [], media = it && (it.t === "image" || it.t === "object");
+  bar.innerHTML = (it ? `<div class="fline"><b class="fname">${esc(B.name)}</b>
+      ${sizes.length ? `<span class="seg" role="group" aria-label="Size">${sizes.map(z => `<button type="button" data-f="size" data-v="${z}" aria-pressed="${(it.size||B.def)===z}" aria-label="Size ${z}">${z}</button>`).join("")}</span>` : ""}
+      ${media ? `<button class="btn sm" type="button" data-f="pic">${ic("img")}<span>Change</span></button>` : ""}
+      <span class="fgrp" role="group" aria-label="Move">
+      <button class="btn sm ghost iconbtn" type="button" data-f="up" ${s.I===0?"disabled":""} title="Move up" aria-label="Move up">${ic("up")}</button>
+      <button class="btn sm ghost iconbtn" type="button" data-f="down" ${s.I===cell.items.length-1?"disabled":""} title="Move down" aria-label="Move down">${ic("down")}</button>
+      ${n > 1 ? `<button class="btn sm ghost iconbtn" type="button" data-f="left" ${s.C===0?"disabled":""} title="Move to the column on the left" aria-label="Move to the column on the left">${ic("back")}</button><button class="btn sm ghost iconbtn" type="button" data-f="right" ${s.C===n-1?"disabled":""} title="Move to the column on the right" aria-label="Move to the column on the right">${ic("arrow")}</button>` : ""}</span>
+      <button class="btn sm" type="button" data-f="add">${ic("plus")}<span>Add below</span></button>
+      <button class="btn sm ghost" type="button" data-f="rm" aria-label="Delete this ${esc(B.name.toLowerCase())}" title="Delete">${ic("trash")}</button></div>` : "")
+    + (it ? "" : `<div class="fline"><b class="fname">Empty space</b><span class="note">Add something to this column, or change the row below.</span></div>`)
+    + `<div class="fline"><b class="fname">Column ${s.C+1} of ${n}</b>
+      <button class="btn sm" type="button" data-f="box" aria-pressed="${!!cell.box}">Put on a card</button>
+      ${!it ? `<button class="btn sm" type="button" data-f="addc">${ic("plus")}<span>Add to this column</span></button>` : ""}
+      ${n > 1 ? `<button class="btn sm ghost" type="button" data-f="crm" title="Removes this column and everything in it; the others widen">${ic("trash")}<span>Delete column</span></button>` : ""}
+      <i class="fsep" aria-hidden="true"></i><b class="fname sm">Row</b>
+      <span class="colpick" role="group" aria-label="Columns">${FCOL_OPTS.map(([c,l]) => `<button type="button" data-f="cols" data-v="${c}" aria-pressed="${row.cols===c}" title="${l}" aria-label="${l}">${colIcon(c)}</button>`).join("")}</span>
+      <label class="fsel">Colour <select data-f="band">${FREE.BANDS.map(([k,l]) => `<option value="${k}" ${(row.band||"none")===k?"selected":""}>${k === "none" ? "No colour" : l}</option>`).join("")}</select></label>
+      <label class="fchk"><input type="checkbox" data-f="fill" ${row.fill?"checked":""}> Stretch to fill the page</label>
+      <span class="fgrp" role="group" aria-label="Row">
+      <button class="btn sm ghost iconbtn" type="button" data-f="rup" ${s.R===0?"disabled":""} title="Move the row up" aria-label="Move the row up">${ic("up")}</button>
+      <button class="btn sm ghost iconbtn" type="button" data-f="rdown" ${s.R===rows.length-1?"disabled":""} title="Move the row down" aria-label="Move the row down">${ic("down")}</button>
+      <button class="btn sm ghost iconbtn" type="button" data-f="rdup" title="Duplicate the row" aria-label="Duplicate the row">${ic("copy")}</button>
+      <button class="btn sm ghost iconbtn" type="button" data-f="rrm" ${rows.length<2?"disabled":""} title="Delete the row" aria-label="Delete the row">${ic("trash")}</button></span></div>`;
+  $$("[data-f]", bar).forEach(b => {
+    const f = b.dataset.f, ev = b.tagName === "SELECT" || b.tagName === "INPUT" ? "onchange" : "onclick";
+    b[ev] = () => {
+      let {R, C, I} = s; const key = f + (b.dataset.v ? ":" + b.dataset.v : "");
+      if(f === "add") return fAddMenu(b, p, i, R, C, I + 1);
+      if(f === "addc") return fAddMenu(b, p, i, R, C, cell.items.length);
+      if(f === "pic") return pickImage(p, i, `rows.${R}.cells.${C}.items.${I}.img`, it.t === "object" ? "contain" : "cover");
+      snap();
+      if(f === "size") it.size = b.dataset.v;
+      if(f === "up"){ const a = cell.items; a.splice(I-1, 0, a.splice(I,1)[0]); I--; }
+      if(f === "down"){ const a = cell.items; a.splice(I+1, 0, a.splice(I,1)[0]); I++; }
+      if(f === "left" || f === "right"){ const to = f === "left" ? C-1 : C+1; while(row.cells.length <= to) row.cells.push({items:[]}); cell.items.splice(I,1); const t = row.cells[to].items, at = Math.min(I, t.length); t.splice(at, 0, it); C = to; I = at; }
+      if(f === "box") cell.box = !cell.box;
+      if(f === "rm"){ cell.items.splice(I,1); FSEL = {i, R, C, I:null}; fChange(i, true, "box"); toast(`${B.name} deleted.`, "Undo", undo, 10000); return; }
+      if(f === "crm"){ row.cells.splice(C, 1); row.cols = FCOL_DOWN[row.cols] || "1"; if(row.cols === "1" && row.cells.length > 1) row.cells.splice(1); FSEL = {i, R, C:Math.min(C, (FREE.NCOL[row.cols]||1)-1), I:null}; fChange(i, true, "box"); toast("Column deleted. The others widened.", "Undo", undo, 10000); return; }
+      if(f === "cols"){ const moved = fSetCols(row, b.dataset.v), m = FREE.NCOL[row.cols] || 1; C = Math.min(C, m-1); I = I == null ? null : Math.min(I, Math.max(0, row.cells[C].items.length - 1)); if(I != null && !row.cells[C].items.length) I = null; if(moved) toast(`${moved} ${moved === 1 ? "block" : "blocks"} moved into column ${m}. To drop a column and what’s in it, use Delete column.`, "Undo", undo, 12000); }
+      if(f === "band") row.band = b.value;
+      if(f === "fill") row.fill = b.checked;
+      if(f === "rup"){ rows.splice(R-1, 0, rows.splice(R,1)[0]); R--; }
+      if(f === "rdown"){ rows.splice(R+1, 0, rows.splice(R,1)[0]); R++; }
+      if(f === "rdup"){ rows.splice(R+1, 0, clone(row)); R++; }
+      if(f === "rrm"){ rows.splice(R, 1); FSEL = rows.length ? {i, R:Math.min(R, rows.length-1), C:0, I:null} : null; fChange(i, true, "rrm"); toast("Row deleted.", "Undo", undo, 10000); return; }
+      FSEL = {i, R, C, I}; fChange(i, true, key);
+    };
+  });
+  if(focusSel){ const [f, v] = focusSel.split(":"); const el = $(`[data-f="${f}"]${v ? `[data-v="${v}"]` : ""}`, bar) || $(`[data-f="${f}"]`, bar); if(el && !el.disabled) el.focus({preventScroll:true}); else { const any = $("button:not([disabled]),select,input", bar); if(any) any.focus({preventScroll:true}); } }
+}
+function fAddMenu(anchor, p, i, R, C, at){
+  menu(anchor, FREE.ADD.map(k => [FREE.BLOCKS[k].name, FREE.BLOCKS[k].hint, () => {
+    snap(); const row = p.d.rows[R]; while(row.cells.length <= C) row.cells.push({items:[]});
+    const nb = FREE.NEW[k](); row.cells[C].items.splice(at, 0, nb); FSEL = {i, R, C, I:at}; fChange(i, true);
+    if(k === "image" || k === "object") setTimeout(() => pickImage(p, i, `rows.${R}.cells.${C}.items.${at}.img`, k === "object" ? "contain" : "cover"), 60);
+    else setTimeout(() => { const t = $(`.pw[data-i="${i}"] .fb[data-b="rows.${R}.cells.${C}.items.${at}"] .t`); if(t){ t.focus(); selectAll(t); } }, 60);
+  }]));
+}
+function fAddRow(anchor, p, i){
+  menu(anchor, FCOL_OPTS.map(([c, l]) => [l, "An empty row, above the closing band if there is one", () => {
+    snap(); const row = {cols:c, cells:Array.from({length:FREE.NCOL[c]}, () => ({items:[]}))}, rs = p.d.rows;
+    let at = rs.length; const lastBand = rs.length ? (rs[rs.length-1].band || "none") : "none";
+    if(lastBand !== "none"){ while(at > 0 && (rs[at-1].band || "none") === lastBand) at--; if(at === 0) at = rs.length; }
+    rs.splice(at, 0, row);
+    FSEL = {i, R:at, C:0, I:null}; fChange(i, true); setTimeout(() => { const pw = $$(".pw")[i]; const b = pw && $(`.fadd[data-add="${at}.0"]`, pw); if(b){ b.scrollIntoView({block:"center"}); b.focus(); } }, 60);
+  }]));
+}
+
+function listRule(P, key){ if(!P.lists) return null; if(P.lists[key]) return P.lists[key]; for(const k in P.lists){ if(k.includes("*") && new RegExp("^" + k.replace(/\./g, "\\.").replace(/\*/g, "\\d+") + "$").test(key)) return P.lists[k]; } return null; }
 const LNAME = {points:"point", heard:"figure", items:"card", steps:"step", rows:"row", kpis:"measure", stages:"stage", pay:"payment", notes:"note", people:"person", meetings:"meeting", handling:"line", marks:"decision", layers:"layer"};
 function showListBar(pw, p, i, li){
   const P = PAGES[p.t], key = li.dataset.l, idx = +li.dataset.i, rule = listRule(P, key);
@@ -538,24 +661,24 @@ function clientPanel(focus){
 
 /* adding pages */
 function addPage(){
-  const groups = [...new Set(Object.values(PAGES).map(P => P.group))];
-  const m = modal(`<div class="m-head"><h2>Add a page</h2><button class="btn ghost iconbtn" data-close type="button" aria-label="Close">${ic("x")}</button></div><div class="m-body addlib" id="al"></div>`);
-  const al = $("#al", m.el);
-  groups.forEach(g => {
-    al.insertAdjacentHTML("beforeend", `<h3>${esc(g)}</h3>`); const grid = document.createElement("div"); grid.className = "grid"; al.appendChild(grid);
-    Object.values(PAGES).filter(P => P.group === g).forEach(P => P.variants.forEach(v => {
-      const np = newPage(P.id, v.k, deck.client, deck.sample, kindOf(deck));
-      const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `${P.name}, ${v.name}`); b.appendChild(thumb(deck, np, deck.pages.length, 200));
-      b.insertAdjacentHTML("beforeend", `<div><b>${esc(P.name)}</b><span>${esc(v.name)}</span></div>`);
-      b.onclick = () => { snap(); const at = Math.min(deck.pages.length, sel + 1); if(np.t === "plan"){ const tmp = {pages:[np], weeks:6}; setLength(tmp, +deck.weeks||6); } deck.pages.splice(at, 0, np);
-        persist(); m.close(); drawAll(); goPage(at); };
-      grid.appendChild(b);
-    }));
-  });
+  // a document keeps one shape: a portrait one-pager only gets portrait pages
+  const portrait = dims(deck.pages[0] || {t:"cover"}).portrait, orient = portrait ? "portrait" : "landscape";
+  const m = modal(`<div class="m-head"><h2>Add a page</h2><button class="btn ghost iconbtn" data-close type="button" aria-label="Close">${ic("x")}</button></div><div class="m-body addlib" id="al">${portrait ? `<p class="note" style="margin:0 0 6px">This is an A4 portrait document, so these are portrait pages. Each one is rows and blocks you can change.</p>` : ""}</div>`);
+  const al = $("#al", m.el), at = () => Math.min(deck.pages.length, sel + 1);
+  const add = np => { snap(); const a = at(); if(np.t === "plan"){ const tmp = {pages:[np], weeks:6}; setLength(tmp, +deck.weeks||6); } deck.pages.splice(a, 0, np); persist(); m.close(); drawAll(); goPage(a); setTimeout(() => { const t = $(`.pw[data-i="${a}"] .pg .t:not(.cx), .pw[data-i="${a}"] .pg .fadd`); if(t) t.focus({preventScroll:true}); }, 450); };
+  const card = (np, title, sub, grid) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `${title}, ${sub}`); b.appendChild(thumb(deck, np, deck.pages.length, portrait ? 330 : 230));
+    b.insertAdjacentHTML("beforeend", `<div><b>${esc(title)}</b><span>${esc(sub)}</span></div>`); b.onclick = () => add(np); grid.appendChild(b); };
+  const section = name => { al.insertAdjacentHTML("beforeend", `<h3>${esc(name)}</h3>`); const g = document.createElement("div"); g.className = "grid"; al.appendChild(g); return g; };
+  const presets = FREE.presets({}), g0 = section(portrait ? "Pages to build on" : "Build your own");
+  Object.entries(presets).filter(([id, pr]) => !pr.orient || pr.orient === orient).forEach(([id, pr]) => card(newPage("free", orient, deck.client, deck.sample, kindOf(deck), id), pr.name, pr.about, g0));
+  if(portrait) return;
+  const groups = [...new Set(Object.values(PAGES).filter(P => !P.free && P.size !== "portrait").map(P => P.group))];
+  groups.forEach(gname => { const grid = section(gname);
+    Object.values(PAGES).filter(P => P.group === gname && !P.free && P.size !== "portrait").forEach(P => P.variants.forEach(v => card(newPage(P.id, v.k, deck.client, deck.sample, kindOf(deck)), P.name, v.name, grid))); });
 }
 
 /* ---------- checks: what a reader would see that isn't finished ---------- */
-let CHECKS = [], ckLast = -1;
+let CHECKS = [], ckLast = -1; const GENERIC_HEAD = "We are building the future of autonomous operations.";
 function checkPage(i){
   const pw = $$(".pw")[i]; if(!pw) return false; let over = false;
   $$(".main,.col", pw).forEach(m => { const o = m.scrollHeight > m.clientHeight + 3; m.classList.toggle("over", o); if(o) over = true; });
@@ -571,6 +694,8 @@ function runChecks(){
   CHECKS = [];
   $$(".pw").forEach((pw, i) => {
     if(checkPage(i)) CHECKS.push({i, o:i*1e4, kind:"over"});
+    $$(".pg .fadd", pw).forEach((t, j) => CHECKS.push({i, o:i*1e4 + 9000 + j, kind:"empty", k:t.dataset.add}));
+    const pp = deck.pages[i]; if(pp && PAGES[pp.t].free && pp.d.preset === "brochure" && !pp.d.keepHead){ try{ const h = pp.d.rows[1].cells[0].items[0]; if(h && h.text === GENERIC_HEAD) CHECKS.push({i, o:i*1e4 + .5, kind:"generic", k:"rows.1.cells.0.items.0.text"}); }catch(e){} }
     $$(".pg .t, .pg .im.ph", pw).forEach((t, j) => { if(t.offsetParent === null) return;
       if(t.classList.contains("im")){ CHECKS.push({i, o:i*1e4 + j + 1, kind:"pic", k:t.dataset.im}); return; }
       const v = t.textContent;
@@ -593,6 +718,8 @@ function nextCheck(){
   if(c.kind === "rep"){ toast("Add your name and email for the contact details.", "Add them", () => clientPanel("rep")); return; }
   if(c.cx){ goPage(c.i); toast(c.cx === "rep" ? "Your details still have a [bracket]." : "The client’s details still have a [bracket].", "Change them", () => clientPanel(c.cx)); return; }
   goPage(c.i);
+  if(c.kind === "generic") return setTimeout(() => { focusText(c.i, c.k); toast(`This is Ferry’s general headline. Make it about ${deck.client.short || "the client"}, or keep it as it is.`, "Keep it", () => { snap(); deck.pages[c.i].d.keepHead = true; persist(); runChecks(); }, 12000); }, 380);
+  if(c.kind === "empty") return setTimeout(() => { const el = $(`.pw[data-i="${c.i}"] .fadd[data-add="${c.k}"]`); if(el){ el.scrollIntoView({block:"center"}); el.focus({preventScroll:true}); const [r, cc] = c.k.split(".").map(Number); fSelect(c.i, r, cc, null); toast("This column is empty. Add something, or delete the column."); } }, 380);
   if(c.kind === "pic") return setTimeout(() => { const el = $(`.pw[data-i="${c.i}"] .im[data-im="${CSS.escape(c.k)}"]`); if(el){ el.focus(); toast("This picture is still a placeholder.", "Choose one", () => el.click()); } }, 380);
   const MSG = {dash:"Ferry doesn’t use dashes as punctuation. Use a comma, or “to” for a range.", stray:"This text has a [ without its ], or the other way round.", stop:"Two full stops in a row."};
   if(c.kind !== "over") setTimeout(() => { focusText(c.i, c.k); const t = $(`.pw[data-i="${c.i}"] .t[data-k="${CSS.escape(c.k)}"]`); if(t) t.classList.add("fl"); if(MSG[c.kind]) toast(MSG[c.kind]); }, 380);
@@ -601,7 +728,7 @@ function nextCheck(){
 function guard(fn){
   runChecks(); const n = CHECKS.length; if(!n) return fn();
   const cnt = k => CHECKS.filter(c => c.kind === k).length, pl = (x, one, many) => `${x} ${x === 1 ? one : many}`;
-  const lines = [[cnt("brk") + cnt("stray"), "placeholder in [brackets]", "placeholders in [brackets]"], [cnt("pic"), "placeholder picture", "placeholder pictures"], [cnt("dash"), "dash used as punctuation", "dashes used as punctuation"], [cnt("stop"), "double full stop", "double full stops"], [cnt("over"), "page with more than fits", "pages with more than fits"], [cnt("logo"), "missing client logo", "missing client logos"], [cnt("rep"), "missing contact detail", "missing contact details"]].filter(x => x[0]);
+  const lines = [[cnt("brk") + cnt("stray"), "placeholder in [brackets]", "placeholders in [brackets]"], [cnt("pic"), "placeholder picture", "placeholder pictures"], [cnt("dash"), "dash used as punctuation", "dashes used as punctuation"], [cnt("stop"), "double full stop", "double full stops"], [cnt("generic"), "headline that is still Ferry’s general one", "headlines that are still Ferry’s general ones"], [cnt("empty"), "empty column (it shows as blank space)", "empty columns (they show as blank space)"], [cnt("over"), "page with more than fits", "pages with more than fits"], [cnt("logo"), "missing client logo", "missing client logos"], [cnt("rep"), "missing contact detail", "missing contact details"]].filter(x => x[0]);
   const m = modal(`<div class="m-head"><h2>${pl(n, "thing", "things")} still to finish</h2></div><div class="m-body"><ul style="margin:0 0 12px;padding-left:20px">${lines.map(x => `<li>${pl(...x)}</li>`).join("")}</ul><p style="margin:0">${n === 1 ? "It shows" : "They show"} in the file as it is now.</p></div><div class="m-foot"><button class="btn" id="gAny" type="button">Download anyway</button><button class="btn primary" id="gShow" type="button">Show me</button></div>`, "sm");
   $("#gShow", m.el).onclick = () => { m.close(); ckLast = -1; nextCheck(); };
   $("#gAny", m.el).onclick = () => { m.close(); fn(); };

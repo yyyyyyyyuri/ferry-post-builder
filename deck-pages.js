@@ -20,7 +20,7 @@ const T = (k, v, cls, st) => `<div class="t ${cls}" data-k="${k}"${st?` style="$
 const C = (goto, v, cls, st) => `<div class="t cx ${cls}" data-goto="${goto}"${st?` style="${st}"`:""}>${esc(tok(v))}</div>`; // computed: opens a panel
 function IM(k, v, st, o){ o = o||{};
   const src = v && CTX.src(v), fit = o.fit || "cover";
-  const x = v && v.x!=null ? v.x : 50, y = v && v.y!=null ? v.y : 50;
+  const x = v && v.x!=null ? v.x : (o.x!=null ? o.x : 50), y = v && v.y!=null ? v.y : 50;
   if(!src) return `<div class="im ph" data-im="${k}" data-fit="${fit}" style="${st}"><span class="labS">[Picture]</span></div>`;
   return `<div class="im" data-im="${k}" data-fit="${fit}" style="${st}"><img src="${esc(src)}" alt="" draggable="false" style="object-fit:${fit};object-position:${x}% ${y}%"></div>`;
 }
@@ -368,8 +368,157 @@ def({id:"onepager", name:"One-pager", group:"Open", size:"portrait", variants:[{
   }});
 
 /* ---------- collaterals ---------- */
+/* ---------- build your own: the same model as the post builder ----------
+   A page is rows. Each row splits into columns, each column holds a stack of blocks.
+   Rows can sit on a colour band (ink, sage, stone, paper); rows next to each other on the same band share it.
+   Every size comes from the type scale below, so whatever people build stays on brand. */
+const FREE_DIM = {portrait:{w:1080, h:1528, pad:66, k:1}, landscape:{w:1528, h:1080, pad:66, k:1.25}};
+const FCOLS = {"1":"1fr","2":"1fr 1fr","3":"1fr 1fr 1fr","4":"1fr 1fr 1fr 1fr","1-2":"1fr 2fr","2-1":"2fr 1fr"};
+const FNCOL = {"1":1,"2":2,"3":3,"4":4,"1-2":2,"2-1":2};
+const FBLOCKS = {
+  title:  {name:"Heading", sizes:{S:22,M:28,L:34,XL:44,XXL:56}, def:"L", hint:"A statement, ending with a full stop"},
+  text:   {name:"Text", sizes:{S:15,M:17,L:19,XL:22}, def:"M", hint:"A sentence or two"},
+  label:  {name:"Label", sizes:{S:13,M:15}, def:"S", hint:"Small capitals, for a tag or a name"},
+  image:  {name:"Photo", sizes:{S:200,M:320,L:460}, def:"M", hint:"From the library or your uploads"},
+  object: {name:"Drawing or icon", sizes:{S:64,M:120,L:220,XL:320}, def:"M", hint:"A Ferry drawing"},
+  stat:   {name:"Number", sizes:{M:56,L:88}, def:"M", hint:"A big figure and what it counts"},
+  quote:  {name:"Quote", sizes:{M:24,L:32}, def:"M", hint:"In someone’s own words"},
+  tags:   {name:"Tags", hint:"Short names in small capitals"},
+  flow:   {name:"Diagram", hint:"What goes in, Mainframe, who it helps"},
+  logos:  {name:"Logos", hint:"Ferry, and who it is prepared for"},
+  contact:{name:"Contact", hint:"Your name, role and email"}
+};
+const FADD = ["title","text","label","image","object","stat","quote","tags","flow","logos","contact"];
+const FNEW = {
+  title:()=>({t:"title", text:"[A statement that says the point.]", size:"L"}),
+  text:()=>({t:"text", text:"[A sentence or two that says more.]", size:"M"}),
+  label:()=>({t:"label", text:"[Label]", size:"S"}),
+  image:()=>({t:"image", img:null, size:"M"}),
+  object:()=>({t:"object", img:null, size:"M"}),
+  stat:()=>({t:"stat", num:"[0]", text:"[What it counts]", size:"M"}),
+  quote:()=>({t:"quote", text:"“[What they said, in their words.]”", name:"[Name, role, company]", size:"M"}),
+  tags:()=>({t:"tags", tags:[{t:"[Tag]"},{t:"[Tag]"}]}),
+  flow:()=>({t:"flow", inputs:[{t:"Control systems"},{t:"Historian"},{t:"Business systems"}], core:"Mainframe OS", img:{id:"deck/ems-mf"}, outputs:[{t:"Process engineering"},{t:"Frontline teams"},{t:"Maintenance and reliability"}]}),
+  logos:()=>({t:"logos"}),
+  contact:()=>({t:"contact", site:"deployferry.io"})
+};
+const BANDS = [["none","Page"],["ink","Ink"],["stone","Stone"],["paper","Paper"],["sage","Sage"]];
+function fblock(it, p, k, onBand, center, fill){
+  const B = FBLOCKS[it.t] || {}, sz = B.sizes, n = sz ? (sz[it.size] || sz[B.def]) * k : 0;
+  const wrap = (inner, st) => `<div class="fb" data-b="${p}" style="min-width:0;${st||""}">${inner}</div>`;
+  const slab = n => `font:500 ${n}px/${n >= 34 ? 1.07 : 1.18} ${n >= 34 ? "FS" : "FT"},serif;letter-spacing:${n >= 34 ? "-.01em" : "0"}`;
+  if(it.t === "title") return wrap(T(p+".text", it.text, "", slab(n)));
+  if(it.t === "text") return wrap(T(p+".text", it.text, "", `font:400 ${n}px/1.5 Fig,sans-serif;color:var(--mu)`));
+  if(it.t === "label") return wrap(T(p+".text", it.text, "", `font:500 ${n}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--mark)`));
+  if(it.t === "stat") return wrap(T(p+".num", it.num, "", `font:500 ${n}px/1 FS,serif;letter-spacing:-.02em;white-space:pre`) + T(p+".text", it.text, "", `margin-top:${10*k}px;font:500 ${14*k}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--mark)`));
+  if(it.t === "quote") return wrap(T(p+".text", it.text, "", slab(n)) + T(p+".name", it.name, "", `margin-top:${14*k}px;font:500 ${13*k}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)`));
+  if(it.t === "image") return fill ? wrap(IM(p+".img", it.img, `position:absolute;left:0;top:0;width:100%;height:100%;border-radius:4px`), `flex:1 1 0;min-height:${n}px;position:relative`) : wrap(IM(p+".img", it.img, `position:relative;width:100%;height:${n}px;border-radius:4px`));
+  if(it.t === "object") return wrap(IM(p+".img", it.img, `position:relative;width:100%;height:${n}px;background:none`, {fit:"contain", x:center ? 50 : 0}));
+  const chip = (key, t) => `<div class="t" data-k="${key}" style="padding:${7*k}px ${11*k}px;border-radius:4px;background:${onBand === "ink" ? "rgba(252,252,244,.1)" : "#ece9e4"};font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap">${esc(tok(t))}</div>`;
+  if(it.t === "tags") return wrap(LI(p+".tags", it.tags, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px`));
+  if(it.t === "flow"){
+    const arrow = `<svg width="${30*k}" height="${14*k}" viewBox="0 0 30 14" style="flex:none;color:var(--mu)" aria-hidden="true"><path d="M1 7h26M21 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+    return wrap(`<div style="display:flex;align-items:center;gap:${12*k}px">
+      ${LI(p+".inputs", it.inputs, (x,i,kk) => chip(kk+".t", x.t), "stack", `gap:${6*k}px;flex:none`)}${arrow}
+      <div style="flex:none;width:${124*k}px;height:${84*k}px;border-radius:4px;background:#2b2c30;color:#fcfcf4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${6*k}px">${IM(p+".img", it.img, `position:relative;width:${36*k}px;height:${38*k}px;background:none`, {fit:"contain"})}${T(p+".core", it.core, "", `font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:#fcfcf4`)}</div>${arrow}
+      ${LI(p+".outputs", it.outputs, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px;flex:1;min-width:0`)}</div>`);
+  }
+  if(it.t === "logos"){
+    const light = onBand === "ink", h = 34*k;
+    return wrap(`<div style="display:flex;align-items:center;gap:${16*k}px;color:${light ? "#fcfcf4" : "#2b2c30"}"><div class="logo" style="width:${128*k}px;flex:none">${window.DK_LOGO||""}</div><span style="flex:1"></span>
+      ${C("client", "Prepared for " + CTX.client.name, "", `font:500 ${13*k}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:${light ? "#d0cac4" : "var(--mu)"};text-align:right`)}
+      ${CTX.client.logo || CTX.sample ? `<div style="flex:none;background:#fcfcf4;border-radius:4px;padding:${12*k}px ${18*k}px;display:flex;align-items:center;min-height:${62*k}px;${light ? "" : "box-shadow:0 0 0 1px #d0cac4"}">${clientLogo(h)}</div>` : ""}</div>`);
+  }
+  if(it.t === "contact"){
+    const r = CTX.rep;
+    return wrap(`<div style="display:flex;align-items:baseline;gap:${20*k}px"><div style="flex:1">${C("rep", `${r.name}, ${r.role.replace(/, Ferry$/, "")} · ${r.email}`, "", `font:400 ${17*k}px/1.5 Fig,sans-serif;color:var(--mu)`)}</div>${T(p+".site", it.site, "", `font:500 ${15*k}px/1.3 Mono,monospace;text-transform:uppercase;letter-spacing:.05em`)}</div>`);
+  }
+  return "";
+}
+function freeRender(d, v){
+  const D = FREE_DIM[v] || FREE_DIM.portrait, k = D.k, pad = D.pad, rows = d.rows || [];
+  // consecutive rows on the same band share one band
+  const runs = []; rows.forEach((row, R) => { const b = row.band || "none", last = runs[runs.length-1]; if(last && last.band === b && b !== "none") last.rows.push(R); else runs.push({band:b, rows:[R]}); });
+  const rowHTML = (R, onBand) => {
+    const row = rows[R], n = FNCOL[row.cols] || 1, cells = (row.cells || []).slice(0, n); while(cells.length < n) cells.push({items:[]});
+    const center = row.align === "center";
+    return `<div class="fr" data-r="${R}" style="display:grid;grid-template-columns:${FCOLS[row.cols]||"1fr"};column-gap:${(row.cols === "4" ? 22 : 36)*k}px;align-items:${row.fill ? "stretch" : row.valign === "middle" ? "center" : row.valign === "bottom" ? "end" : "start"};${row.fill ? "flex:1 1 auto;" : "flex:none;"}">` + cells.map((c, C2) => {
+      const base = `rows.${R}.cells.${C2}`, items = c.items || [];
+      let cs = `display:flex;flex-direction:column;gap:${10*k}px;min-width:0;${center ? "align-items:center;text-align:center;" : ""}`;
+      if(c.box) cs += `background:${onBand === "ink" ? "rgba(252,252,244,.07)" : onBand === "none" || onBand === "stone" ? "#ffffff" : "#fcfcf4"};border-radius:4px;padding:${22*k}px ${24*k}px;`;
+      if(!items.length) return `<div class="fc" data-c="${base}" style="${cs}"><button type="button" class="fadd ed-only" data-add="${R}.${C2}" style="min-height:${80*k}px;border:1.5px dashed currentColor;opacity:.35;border-radius:4px;background:none;color:inherit;font:600 ${15*k}px/1.2 Fig">+ Add</button></div>`;
+      return `<div class="fc" data-c="${base}" style="${cs}">` + items.map((it, I) => fblock(it, `${base}.items.${I}`, k, onBand, center, row.fill)).join("") + `</div>`;
+    }).join("") + `</div>`;
+  };
+  const gapIn = 24*k, gapOut = 30*k;
+  const body = runs.map((run, i) => {
+    const inner = run.rows.map(R => rowHTML(R, run.band)).join("");
+    const grow = run.rows.some(R => rows[R].fill) ? "flex:1 1 auto;" : "flex:none;";
+    if(run.band === "none") return `<div class="frun" style="display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
+    const first = i === 0, last = i === runs.length - 1;
+    return `<div class="frun band g-${run.band}" style="background:var(--bg);color:var(--tx);margin:0 ${-pad}px;padding:${(first ? 52 : 40)*k}px ${pad}px ${(last ? 46 : 40)*k}px;display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
+  }).join("");
+  const t0 = runs.length && runs[0].band !== "none" ? 0 : pad, b0 = runs.length && runs[runs.length-1].band !== "none" ? 0 : pad;
+  return `<div class="a col zone" style="left:${pad}px;right:${pad}px;top:${t0}px;bottom:${v === "landscape" && b0 ? 92 : b0}px;gap:${gapOut}px">${body}</div>` + (v === "landscape" ? `<div class="a num" style="right:${pad}px;top:${D.h - 86}px;color:var(--mu)">${CTX.pageNo}</div>` : "");
+}
+function freePresets(c){
+  const B = (t, o) => Object.assign(FNEW[t](), o || {}), cell = (items, box) => ({items, box:!!box}), row = (cols, cells, o) => Object.assign({cols, cells}, o || {});
+  const ems = [
+    {label:"Global agrifeed", title:"Level operations across 20+ mills.", text:"Demand forecasting levels production across 20+ North American mills, all based on biometric feeding data from 20M+ chickens.", img:"deck/ems-chicken"},
+    {label:"Top 3 global CPG", title:"Sharper changeovers and troubleshooting.", text:"Ferry optimises changeovers and guides frontline troubleshooting across hundreds of toothpaste SKUs, with 135+ unique set point changes.", img:"deck/ems-conveyor"},
+    {label:"Largest private bottler", title:"A global command centre.", text:"The largest private bottler runs Ferry as a frontline co-pilot, finding faults in real time and improving its response to raise OEE.", img:"deck/ems-bottles"}];
+  const three = [
+    {label:"Data", title:"Your data becomes understanding.", text:"Integrate disparate data sources into one unified contextual layer.", img:"icons/bar-blocks"},
+    {label:"Workflows", title:"Your workflows become capability.", text:"Bring frontier intelligence into the flow of work, built for your processes.", img:"icons/magnifier"},
+    {label:"Agents", title:"Your intelligence becomes advantage.", text:"Cross-department agents work from the frontline to the planning office, optimising decisions in real time.", img:"icons/monitor-trend"}];
+  const card = x => cell([B("object",{img:{id:x.img}, size:"S"}), B("label",{text:x.label}), B("title",{text:x.title, size:"S"}), B("text",{text:x.text, size:"S"})]);
+  return {
+    brochure:{name:"Brochure", about:"Ferry’s one-pager: the promise, Mainframe, three customers, and how to reach you.", orient:"portrait", rows:[
+      row("1",[cell([B("logos")])],{band:"ink"}),
+      row("2-1",[cell([B("title",{text:"We are building the future of autonomous operations.", size:"XXL"}), B("text",{text:"Ferry brings frontier intelligence into the physical world, expanding what industrial teams can understand, decide and achieve.", size:"L"})]), cell([B("object",{img:{id:"deck/ems-hero"}, size:"L"})])],{band:"ink", valign:"middle"}),
+      row("1",[cell([B("title",{text:"Mainframe brings data, workflows and AI together in one platform.", size:"M"})])]),
+      row("3", three.map(card)),
+      row("1",[cell([B("title",{text:"Intelligence that works alongside your teams.", size:"S"}), B("flow")], true)]),
+      row("1",[cell([B("title",{text:"Where Ferry already runs.", size:"M"})])]),
+      row("3", ems.map(card), {fill:true}),
+      row("1",[cell([B("title",{text:"Let’s talk about your process.", size:"M"}), B("contact")])],{band:"sage"})]},
+    columns:{name:"Two columns", about:"A heading, then words beside a photo.", rows:[
+      row("1",[cell([B("logos")])]),
+      row("1",[cell([B("title",{size:"XL"}), B("text",{size:"L"})])]),
+      row("2",[cell([B("image",{img:{id:"photos/workshop-planning"}, size:"L"})]), cell([B("text"), B("text",{text:"[Another sentence or two.]"})])],{fill:true}),
+      row("1",[cell([B("contact")])],{band:"stone"})]},
+    cards:{name:"Three cards", about:"A heading, a photograph and three cards.", rows:[
+      row("1",[cell([B("logos")])]),
+      row("1",[cell([B("title",{size:"XL"}), B("text",{size:"L"})])]),
+      row("1",[cell([B("image",{img:{id:"photos/site-walk-team"}, size:"S"})])],{fill:true}),
+      row("3",[1,2,3].map(n => cell([B("label",{text:"[Customer "+n+"]"}), B("title",{text:"[What changed, in a few words.]", size:"S"}), B("text",{text:"[The operation, what Ferry does there, and the result.]", size:"S"})], true))),
+      row("1",[cell([B("contact")])],{band:"stone"})]},
+    numbers:{name:"Numbers", about:"A heading and four figures.", rows:[
+      row("1",[cell([B("logos")])]),
+      row("1",[cell([B("title",{size:"XL"}), B("text",{size:"L"})])]),
+      row("2",[cell([B("stat",{size:"L"})],true), cell([B("stat",{size:"L"})],true)]),
+      row("2",[cell([B("stat",{size:"L"})],true), cell([B("stat",{size:"L"})],true)],{fill:true}),
+      row("1",[cell([B("contact")])],{band:"stone"})]},
+    photo:{name:"Photo and headline", about:"A photograph across the top, then the point.", rows:[
+      row("1",[cell([B("image",{img:{id:"photos/machine-hall"}, size:"L"})])],{band:"ink"}),
+      row("1",[cell([B("title",{size:"XL"}), B("text",{size:"L"})])],{fill:true}),
+      row("1",[cell([B("logos")])])]},
+    quote:{name:"Quote", about:"Someone’s own words, large.", rows:[
+      row("1",[cell([B("logos")])]),
+      row("1",[cell([B("quote",{size:"L"})])],{fill:true, valign:"middle"}),
+      row("1",[cell([B("contact")])])]},
+    empty:{name:"Empty page", about:"Start from one empty row.", rows:[row("1",[cell([])],{fill:true})]}
+  };
+}
+def({id:"free", name:"Your own layout", group:"Build your own", free:true,
+  variants:[{k:"portrait",name:"A4 portrait",g:"canvas"},{k:"landscape",name:"A4 landscape",g:"canvas"}],
+  lists:{"rows.*.cells.*.items.*.tags":{min:1,max:12,blank:{t:"[Tag]"}}, "rows.*.cells.*.items.*.inputs":{min:1,max:5,blank:{t:"[Source]"}}, "rows.*.cells.*.items.*.outputs":{min:1,max:8,blank:{t:"[Team]"}}},
+  data:(c, preset) => { const P = freePresets(c)[preset || "brochure"] || freePresets(c).brochure; return {preset:preset || "brochure", rows:JSON.parse(JSON.stringify(P.rows))}; },
+  num:false,
+  render(d, v){ return freeRender(d, v); }});
+
 const KINDS = [
-  {id:"onepager", name:"One-pager", doc:"One-pager", about:"One page to leave behind after a first call.", pages:[["onepager","brochure"]]},
+  {id:"onepager", name:"One-pager", doc:"One-pager", about:"One page to leave behind after a first call.", orient:"portrait", pages:[["free","portrait","brochure"]]},
   {id:"intro", name:"Introduction deck", doc:"Introduction", about:"Five pages: their problem, what Ferry does, the proof and what happens next.", pages:[["cover","bleed"],["problem","list"],["what","cards"],["proof","sage"],["next","close"]]},
   {id:"proposal", name:"Proof of Concept proposal", doc:"Proposal", about:"The full proposal: scope, timeline, measures, fees, data and terms.", pages:[["cover","bleed"],["problem","list"],["what","cards"],["how","light"],["approach","steps"],["scope","table"],["plan","gantt"],["roadmap","stages"],["success","tiles"],["team","portraits"],["fees","table"],["data","table"],["terms","columns"],["next","close"]]},
   {id:"case", name:"Case study", doc:"Case study", about:"A customer story in four pages, told the way the case study pages tell it.", pages:[["case","opener"],["case","read"],["case","quote"],["proof","photo"]]}
@@ -377,8 +526,9 @@ const KINDS = [
 
 function render(page, ctx){
   CTX = ctx; const P = PAGES[page.t]; const v = (P.variants.find(x => x.k === page.v) || P.variants[0]);
-  return `<div class="pg g-${v.g}${P.size === "portrait" ? " portrait" : ""}" data-t="${page.t}">${P.render(page.d, v.k)}</div>`;
+  const portrait = P.size === "portrait" || (P.free && v.k === "portrait");
+  return `<div class="pg g-${v.g}${portrait ? " portrait" : ""}" data-t="${page.t}">${P.render(page.d, v.k)}</div>`;
 }
-const dims = page => PAGES[page.t] && PAGES[page.t].size === "portrait" ? {w:1080, h:1528, portrait:true} : {w:W, h:H, portrait:false};
-window.DECK = {tok, dims, PAGES, KINDS, render, W, H, esc};
+const dims = page => { const P = PAGES[page.t]; return P && (P.size === "portrait" || (P.free && page.v !== "landscape")) ? {w:1080, h:1528, portrait:true} : {w:W, h:H, portrait:false}; };
+window.DECK = {FREE:{BLOCKS:FBLOCKS, NEW:FNEW, COLS:FCOLS, NCOL:FNCOL, ADD:FADD, BANDS, presets:freePresets}, tok, dims, PAGES, KINDS, render, W, H, esc};
 })();
