@@ -232,7 +232,7 @@ function thumb(p, w, ground){
 let homeGround = "ink", homeFam = null, homeTab = "templates", homeSize = "post";
 // what people come to make, in their words; each opens the designs for it
 const TASKS = [["hiring","A job ad","One role, or all of them","users"],["people","Welcome someone","New joiners and team moments","heart"],["events","An event","Where to find us, who is speaking","calendar"],["posts","A number or news","Stats, quotes, launches, articles","chart"],["explainer","An explainer","Ten pages that tell one story","layers"],["links","A link preview","The picture behind a shared link","link"],["all","Something else","Every design, all in one place","grid"]];
-const HOME_TABS = [["templates","Use a design","Ready-made Ferry posts. Change the words and pictures.","grid"],["free","Build your own","Pick rows and columns, then add titles, photos and more.","layout"],["gen","Make an image","Write a Gemini prompt in Ferry’s style, in a few clicks.","spark"]];
+const HOME_TABS = [["templates","Use a design","Ready-made Ferry posts. Change the words and pictures.","grid"],["free","Build your own","Pick rows and columns, then add titles, photos and more.","layout"],["gen","Make an image","Write a Gemini prompt in Ferry’s style, in a few clicks.","spark"],["deck","Sales decks","One-pagers, decks and proposals for one client.","layers"]];
 function renderHome(){
   view = "home"; post = null; if(location.hash) history.replaceState(null, "", location.pathname + location.search);
   const app = $("#app");
@@ -245,7 +245,7 @@ function renderHome(){
     <nav class="h-tabs" role="tablist">${HOME_TABS.map(([k,l,dsc,i]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k===homeTab}">${ic(i)}<span><b>${l}</b><small>${dsc}</small></span></button>`).join("")}</nav>
     <div id="hBody"></div>
   </div></div>`;
-  $$(".h-tabs button").forEach(b => b.onclick = () => { homeTab = b.dataset.tab; renderHome(); });
+  $$(".h-tabs button").forEach(b => b.onclick = () => { if(b.dataset.tab === "deck"){ location.href = "deck.html"; return; } homeTab = b.dataset.tab; renderHome(); });
   const body = $("#hBody");
   if(homeTab === "templates") homeTemplates(body);
   if(homeTab === "free") homeFree(body);
