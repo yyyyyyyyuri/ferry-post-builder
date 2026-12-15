@@ -339,7 +339,7 @@ function renderEditor(){
   $("#eUndo").onclick = () => undo(); $("#eRedo").onclick = () => redo();
   $("#eSide").onclick = () => $("#editor").classList.toggle("side");
   $("#eCopy").onclick = () => { flush(); const c = copyDeck(deck); openDeck(c.id); toast(`This is a copy: “${c.name}”. The original is unchanged.`); };
-  $("#eBack").onclick = async () => { flush(); await saveThumb(); renderHome(); };
+  $("#eBack").onclick = async e => { const b = e.currentTarget; if(b.disabled) return; b.disabled = true; flush(); await Promise.race([saveThumb(), new Promise(r => setTimeout(r, 500))]); renderHome(); }; // the thumbnail gets half a second; some hosts make it slow, and leaving matters more
   $("#eName").oninput = e => { deck.name = e.target.value; saveSoon(); };
   $("#eWho").onclick = () => clientPanel();
   $("#eAdd").onclick = () => addPage();
