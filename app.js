@@ -265,6 +265,8 @@ function goHome(hash){ if(!hash) homeCameBack = true; const url = location.pathn
 addEventListener("popstate", () => { homeCameBack = true; const m = /^#post-(\w+)/.exec(location.hash); if(m && POSTS.find(p => p.id === m[1])){ if(!post || post.id !== m[1]) openPost(m[1], true); return; }
   if(m) history.replaceState(null, "", location.pathname + location.search); if(view === "editor" && typeof flush === "function") flush(); homeRoute(); renderHome(); });
 
+/* some hosts drop the #part when moving between pages, so the deck page is also told what to open through storage */
+function toDeck(href){ const h = href.split("#")[1] || ""; try{ localStorage.setItem("ferry-deck-open", JSON.stringify({h, t:Date.now()})); }catch(e){} location.href = href; }
 function rowCard({art, title, line, onclick, href, label}){
   const b = document.createElement(href ? "a" : "button"); b.className = "mkrow";
   if(href) b.href = href; else b.type = "button";
@@ -272,6 +274,7 @@ function rowCard({art, title, line, onclick, href, label}){
   const a = document.createElement("div"); a.className = "mk-art"; a.setAttribute("aria-hidden", "true"); if(art) a.appendChild(art); b.appendChild(a);
   b.insertAdjacentHTML("beforeend", `<div class="mk-txt"><b>${esc(title)}</b><span>${esc(line)}</span></div>${href ? `<span class="mk-go" aria-hidden="true">${ic("arrow")}</span>` : ""}`);
   if(onclick) b.onclick = onclick;
+  else if(href) b.onclick = e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); toDeck(href); };
   return b;
 }
 function miniPost(pages){ const w = document.createElement("div"); w.className = "mk-stack" + (pages.length > 1 ? " multi" : "");
@@ -306,6 +309,7 @@ function renderHome(){
         <div class="h-docs"><h3>Documents</h3><p>White papers and reports, in Ferry’s white paper style, are coming next.</p></div></section>
     </div>`}
   </div></div>`;
+  const lg = $(".h-nav .logo-ui"); if(lg) lg.onclick = e => { e.preventDefault(); goHome(""); };
   const back = $("#hBack"); if(back) back.onclick = () => { if(history.state && history.state.sub) history.back(); else goHome(""); };
   if(sub){ const body = $("#hBody"); if(sub === "fam") homeTemplates(body); if(sub === "free") homeFree(body); if(sub === "gen") renderGen(body, {});
     const h = $("#hBody h2"); if(h){ h.tabIndex = -1; h.focus({preventScroll:true}); } return; }
@@ -344,7 +348,7 @@ function postTitle(p){
 function draftCard(d){
   const w = document.createElement("div"); w.className = "draft";
   const b = document.createElement(d.kind === "deck" ? "a" : "button"); b.className = "draft-b";
-  if(d.kind === "deck"){ b.href = `deck.html#${d.id}`; } else { b.type = "button"; b.onclick = () => openPost(d.id); }
+  if(d.kind === "deck"){ b.href = `deck.html#${d.id}`; b.onclick = e => { if(e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); toDeck(`deck.html#${d.id}`); }; } else { b.type = "button"; b.onclick = () => openPost(d.id); }
   let art, what;
   if(d.kind === "post"){ art = document.createElement("div"); art.className = "thumb dthumb"; const S = sizeOf(d.src.pages[0]); art.appendChild(thumb(d.src.pages[0], S.w > S.h ? 120 : 66, d.src.ground)); what = `LinkedIn ${d.src.pages.length > 1 ? `carousel, ${d.src.pages.length} pages` : "post"}`; }
   else { const k = DECK_KINDS.find(x => x[0] === d.src.kind) || DECK_KINDS[0]; art = document.createElement("div"); art.className = "thumb dthumb"; art.appendChild(imgArt(d.src.thumb || `lib/deck/kind-${k[0]}.webp`)); what = `${k[1]}, ${d.src.pages.length} ${d.src.pages.length === 1 ? "page" : "pages"}`; }

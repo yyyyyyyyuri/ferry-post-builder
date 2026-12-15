@@ -733,7 +733,9 @@ async function exportPptx(){
   try{ const t = await (await fetch("lib/logo/ferry-logo-dark.svg")).text(); window.DK_LOGO = t.replace(/<\?xml[^>]*>/, "").replace(/#2B2C30/gi, "currentColor").replace(/width="[^"]*" height="[^"]*"/, ""); window.DK_LOGO_UI = window.DK_LOGO; }catch(e){ window.DK_LOGO = "Ferry"; }
   try{ LIB = (await (await fetch("lib/library.json")).json()).items.filter(x => /^(photos|objects|icons|portraits)\//.test(x.id)).map(x => Object.assign({}, x, {cat: x.id.startsWith("objects/figure") ? "illustrations" : x.cat, name: ({"Poc sitecase":"Site case","Robotarm":"Robot arm"})[String(x.name||"").replace(/\s*\(figure\)/i, "")] || String(x.name||"").replace(/\s*\(figure\)/i, "").replace(/\b0(\d)\b/g, "$1")})); }catch(e){ LIB = []; }
   LIB = DECK_LIB.concat(LIB); LIBMAP = Object.fromEntries(LIB.map(x => [x.id, x]));
-  const h = location.hash.slice(1), nw = /^new=(\w+)$/.exec(h);
+  let h = location.hash.slice(1);
+  try{ const o = JSON.parse(localStorage.getItem("ferry-deck-open") || "null"); localStorage.removeItem("ferry-deck-open"); if(!h && o && Date.now() - o.t < 60000) h = o.h; }catch(e){}
+  const nw = /^new=(\w+)$/.exec(h);
   if(nw && KINDS.find(k => k.id === nw[1])) renderSetup(nw[1]);
   else if(h && DECKS.find(d => d.id === h)) openDeck(h); else renderHome(!!h && !nw);
 })();
