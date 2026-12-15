@@ -415,10 +415,10 @@ function fblock(it, p, k, onBand, center, fill){
   if(it.t === "image") return fill ? wrap(IM(p+".img", it.img, `position:absolute;left:0;top:0;width:100%;height:100%;border-radius:4px`), `flex:1 1 0;min-height:${n}px;position:relative`) : wrap(IM(p+".img", it.img, `position:relative;width:100%;height:${n}px;border-radius:4px`));
   if(it.t === "object") return wrap(IM(p+".img", it.img, `position:relative;width:100%;height:${n}px;background:none`, {fit:"contain", x:center ? 50 : 0}));
   const chip = (key, t) => `<div class="t" data-k="${key}" style="padding:${7*k}px ${11*k}px;border-radius:4px;background:${onBand === "ink" ? "rgba(252,252,244,.1)" : "#ece9e4"};font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap">${esc(tok(t))}</div>`;
-  if(it.t === "tags") return wrap(LI(p+".tags", it.tags, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px`));
+  if(it.t === "tags") return wrap(LI(p+".tags", it.tags, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px;${center ? "justify-content:center" : ""}`));
   if(it.t === "flow"){
     const arrow = `<svg width="${30*k}" height="${14*k}" viewBox="0 0 30 14" style="flex:none;color:var(--mu)" aria-hidden="true"><path d="M1 7h26M21 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
-    return wrap(`<div style="display:flex;align-items:center;gap:${12*k}px">
+    return wrap(`<div style="display:flex;align-items:center;gap:${12*k}px;${center ? "justify-content:center" : ""}">
       ${LI(p+".inputs", it.inputs, (x,i,kk) => chip(kk+".t", x.t), "stack", `gap:${6*k}px;flex:none`)}${arrow}
       <div style="flex:none;width:${124*k}px;height:${84*k}px;border-radius:4px;background:#2b2c30;color:#fcfcf4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${6*k}px">${IM(p+".img", it.img, `position:relative;width:${36*k}px;height:${38*k}px;background:none`, {fit:"contain"})}${T(p+".core", it.core, "", `font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:#fcfcf4`)}</div>${arrow}
       ${LI(p+".outputs", it.outputs, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px;flex:1;min-width:0`)}</div>`);
@@ -444,8 +444,9 @@ function freeRender(d, v){
     const center = row.align === "center";
     return `<div class="fr" data-r="${R}" style="display:grid;grid-template-columns:${FCOLS[row.cols]||"1fr"};column-gap:${(row.cols === "4" ? 22 : 36)*k}px;align-items:${row.fill ? "stretch" : row.valign === "middle" ? "center" : row.valign === "bottom" ? "end" : "start"};${row.fill ? "flex:1 1 auto;" : "flex:none;"}">` + cells.map((c, C2) => {
       const base = `rows.${R}.cells.${C2}`, items = c.items || [];
-      let cs = `display:flex;flex-direction:column;gap:${10*k}px;min-width:0;${center ? "align-items:center;text-align:center;" : ""}`;
-      if(c.box) cs += `background:${onBand === "ink" ? "rgba(252,252,244,.07)" : onBand === "none" || onBand === "stone" ? "#ffffff" : "#fcfcf4"};border-radius:4px;padding:${22*k}px ${24*k}px;`;
+      let cs = `display:flex;flex-direction:column;gap:${10*k}px;min-width:0;${center ? "text-align:center;" : ""}`;
+      if(c.box === "line") cs += `border:${Math.max(1, Math.round(k))}px solid ${onBand === "ink" ? "rgba(252,252,244,.22)" : onBand === "sage" ? "#41503a" : "#d0cac4"};border-radius:4px;padding:${28*k}px ${36*k}px ${28*k}px ${28*k}px;`;
+      else if(c.box) cs += `background:${onBand === "ink" ? "rgba(252,252,244,.07)" : onBand === "none" || onBand === "stone" ? "#ffffff" : "#fcfcf4"};border-radius:4px;padding:${22*k}px ${24*k}px;`;
       if(!items.length) return `<div class="fc" data-c="${base}" style="${cs}"><button type="button" class="fadd ed-only" data-add="${R}.${C2}" style="min-height:${80*k}px;border:1.5px dashed currentColor;opacity:.35;border-radius:4px;background:none;color:inherit;font:600 ${15*k}px/1.2 Fig">+ Add</button></div>`;
       return `<div class="fc" data-c="${base}" style="${cs}">` + items.map((it, I) => fblock(it, `${base}.items.${I}`, k, onBand, center, row.fill)).join("") + `</div>`;
     }).join("") + `</div>`;

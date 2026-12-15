@@ -490,12 +490,13 @@ function fBar(pw, p, i, focusSel){
       <button class="btn sm ghost" type="button" data-f="rm" aria-label="Delete this ${esc(B.name.toLowerCase())}" title="Delete">${ic("trash")}</button></div>` : "")
     + (it ? "" : `<div class="fline"><b class="fname">Empty space</b><span class="note">Add something to this column, or change the row below.</span></div>`)
     + `<div class="fline"><b class="fname">Column ${s.C+1} of ${n}</b>
-      <button class="btn sm" type="button" data-f="box" aria-pressed="${!!cell.box}">Put on a card</button>
+      <span class="seg" role="group" aria-label="Column background"><button type="button" data-f="box" data-v="none" aria-pressed="${!cell.box}" title="No card">No card</button><button type="button" data-f="box" data-v="card" aria-pressed="${cell.box === true}" title="Put the column on a filled card">Card</button><button type="button" data-f="box" data-v="line" aria-pressed="${cell.box === "line"}" title="Draw a thin outline around the column">Outline</button></span>
       ${!it ? `<button class="btn sm" type="button" data-f="addc">${ic("plus")}<span>Add to this column</span></button>` : ""}
       ${n > 1 ? `<button class="btn sm ghost" type="button" data-f="crm" title="Removes this column and everything in it; the others widen">${ic("trash")}<span>Delete column</span></button>` : ""}
       <i class="fsep" aria-hidden="true"></i><b class="fname sm">Row</b>
       <span class="colpick" role="group" aria-label="Columns">${FCOL_OPTS.map(([c,l]) => `<button type="button" data-f="cols" data-v="${c}" aria-pressed="${row.cols===c}" title="${l}" aria-label="${l}">${colIcon(c)}</button>`).join("")}</span>
       <label class="fsel">Colour <select data-f="band">${FREE.BANDS.map(([k,l]) => `<option value="${k}" ${(row.band||"none")===k?"selected":""}>${k === "none" ? "No colour" : l}</option>`).join("")}</select></label>
+      <span class="seg" role="group" aria-label="Alignment"><button type="button" data-f="align" data-v="left" aria-pressed="${row.align!=="center"}" title="Align the row left">Left</button><button type="button" data-f="align" data-v="center" aria-pressed="${row.align==="center"}" title="Centre everything in the row">Centre</button></span>
       <label class="fchk"><input type="checkbox" data-f="fill" ${row.fill?"checked":""}> Stretch to fill the page</label>
       <span class="fgrp" role="group" aria-label="Row">
       <button class="btn sm ghost iconbtn" type="button" data-f="rup" ${s.R===0?"disabled":""} title="Move the row up" aria-label="Move the row up">${ic("up")}</button>
@@ -514,12 +515,13 @@ function fBar(pw, p, i, focusSel){
       if(f === "up"){ const a = cell.items; a.splice(I-1, 0, a.splice(I,1)[0]); I--; }
       if(f === "down"){ const a = cell.items; a.splice(I+1, 0, a.splice(I,1)[0]); I++; }
       if(f === "left" || f === "right"){ const to = f === "left" ? C-1 : C+1; while(row.cells.length <= to) row.cells.push({items:[]}); cell.items.splice(I,1); const t = row.cells[to].items, at = Math.min(I, t.length); t.splice(at, 0, it); C = to; I = at; }
-      if(f === "box") cell.box = !cell.box;
+      if(f === "box"){ const v = b.dataset.v; if(v === "card") cell.box = true; else if(v === "line") cell.box = "line"; else delete cell.box; }
       if(f === "rm"){ cell.items.splice(I,1); FSEL = {i, R, C, I:null}; fChange(i, true, "box"); toast(`${B.name} deleted.`, "Undo", undo, 10000); return; }
       if(f === "crm"){ row.cells.splice(C, 1); row.cols = FCOL_DOWN[row.cols] || "1"; if(row.cols === "1" && row.cells.length > 1) row.cells.splice(1); FSEL = {i, R, C:Math.min(C, (FREE.NCOL[row.cols]||1)-1), I:null}; fChange(i, true, "box"); toast("Column deleted. The others widened.", "Undo", undo, 10000); return; }
       if(f === "cols"){ const moved = fSetCols(row, b.dataset.v), m = FREE.NCOL[row.cols] || 1; C = Math.min(C, m-1); I = I == null ? null : Math.min(I, Math.max(0, row.cells[C].items.length - 1)); if(I != null && !row.cells[C].items.length) I = null; if(moved) toast(`${moved} ${moved === 1 ? "block" : "blocks"} moved into column ${m}. To drop a column and what’s in it, use Delete column.`, "Undo", undo, 12000); }
       if(f === "band") row.band = b.value;
       if(f === "fill") row.fill = b.checked;
+      if(f === "align"){ if(b.dataset.v === "center") row.align = "center"; else delete row.align; }
       if(f === "rup"){ rows.splice(R-1, 0, rows.splice(R,1)[0]); R--; }
       if(f === "rdown"){ rows.splice(R+1, 0, rows.splice(R,1)[0]); R++; }
       if(f === "rdup"){ rows.splice(R+1, 0, clone(row)); R++; }
@@ -835,6 +837,7 @@ async function slideFrom(pptx, pg){
           slide.addShape(pptx.ShapeType.rect, {x:(cx-w/2)*PX, y:(cy-h/2)*PX, w:w*PX, h:h*PX, rotate:ang, fill:{color:bgc.hex, transparency:Math.round((1-bgc.a)*100)}, line:{type:"none"}}); }
         else slide.addShape(pptx.ShapeType.rect, Object.assign(box(r), {fill:{color:bgc.hex, transparency:Math.round((1-bgc.a)*100)}, line:{type:"none"}}));
       }
+      { const bw = parseFloat(cs.borderTopWidth), bc = rgba(cs.borderTopColor); if(bw > 0 && cs.borderTopStyle !== "none" && bc && bc.a > 0) slide.addShape(pptx.ShapeType.rect, Object.assign(box(r), {fill:{type:"none"}, line:{color:bc.hex, width:Math.max(.5, bw*PT), transparency:Math.round((1-bc.a)*100)}})); }
       const own = [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim());
       if(own && !n.children.length){ addText(slide, pr, n.innerText.replace(/\n$/, ""), r, cs); continue; }
       if(own) [...n.childNodes].forEach(c => { if(c.nodeType !== 3 || !c.textContent.trim()) return; const rg = document.createRange(); rg.selectNodeContents(c); const rr = rg.getBoundingClientRect(); if(rr.width) addText(slide, pr, c.textContent.trim(), rr, cs); });
