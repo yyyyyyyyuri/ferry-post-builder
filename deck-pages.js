@@ -426,11 +426,26 @@ function fblock(it, p, k, onBand, center, fill){
   const chip = (key, t) => `<div class="t" data-k="${key}" style="padding:${7*k}px ${11*k}px;border-radius:4px;background:${onBand === "ink" ? "rgba(252,252,244,.1)" : "#ece9e4"};font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap">${esc(tok(t))}</div>`;
   if(it.t === "tags") return wrap(LI(p+".tags", it.tags, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px;${center ? "justify-content:center" : ""}`));
   if(it.t === "flow"){
-    const arrow = `<svg width="${30*k}" height="${14*k}" viewBox="0 0 30 14" style="flex:none;color:var(--mu)" aria-hidden="true"><path d="M1 7h26M21 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
-    return wrap(`<div style="display:flex;align-items:center;gap:${12*k}px;${center ? "justify-content:center" : ""}">
-      ${LI(p+".inputs", it.inputs, (x,i,kk) => chip(kk+".t", x.t), "stack", `gap:${6*k}px;flex:none`)}${arrow}
-      <div style="flex:none;width:${124*k}px;height:${84*k}px;border-radius:4px;background:#2b2c30;color:#fcfcf4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${6*k}px">${IM(p+".img", it.img, `position:relative;width:${36*k}px;height:${38*k}px;background:none`, {fit:"contain"})}${T(p+".core", it.core, "", `font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:#fcfcf4`)}</div>${arrow}
-      ${LI(p+".outputs", it.outputs, (x,i,kk) => chip(kk+".t", x.t), "", `display:flex;flex-wrap:wrap;gap:${6*k}px;flex:1;min-width:0`)}</div>`);
+    // inputs on the left, Mainframe OS in the middle, the teams it helps on the right, joined by thin connectors (after the deployferry.io diagram, in light)
+    const dark = onBand === "ink", ins = it.inputs || [], outs = it.outputs || [];
+    const H = 40*k, G = 6*k, BW = 56*k, CW = 168*k, side = n => n ? n*H + (n-1)*G : 0;
+    const TT = Math.max(side(ins.length), side(outs.length), 116*k), CH = Math.min(TT, 150*k);
+    const line = dark ? "rgba(252,252,244,.32)" : "#b3aaa3", mark = "#91a389", ink = dark ? "#fcfcf4" : "#2b2c30";
+    const cardBg = dark ? "rgba(252,252,244,.06)" : "#f7f6f1", cardLine = dark ? "rgba(252,252,244,.18)" : "#d0cac4";
+    const DEF_IN = ["icons/gauge", "icons/server-stack", "icons/binder"], DEF_OUT = ["icons/document", "icons/hard-hat", "icons/governor"];
+    const card = (list, x, i, kk, defs) => {
+      const img = x.img !== undefined ? x.img : (defs[i] ? {id:defs[i]} : null);
+      return `<div style="height:${H}px;box-sizing:border-box;display:flex;align-items:center;gap:${10*k}px;padding:0 ${12*k}px 0 ${8*k}px;background:${cardBg};border:1px solid ${cardLine};border-radius:4px">${IM(kk+".img", img, `position:relative;flex:none;width:${30*k}px;height:${30*k}px;background:none`, {fit:"contain"})}<div class="t" data-k="${kk}.t" style="min-width:0;font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.05em;color:${ink}">${esc(tok(x.t))}</div></div>`; };
+    const col = (key, arr, defs) => LI(key, arr, (x,i,kk) => card(key, x, i, kk, defs), "", `flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:${G}px`);
+    const ys = n => Array.from({length:n}, (_, i) => (TT - side(n))/2 + i*(H+G) + H/2), yc = TT/2, mx = BW/2, sq = 5*k, sw = Math.max(1, 1.2*k);
+    const head = (x, y) => `<path d="M${x-6*k} ${y-5*k}L${x} ${y}L${x-6*k} ${y+5*k}" fill="none" stroke="${mark}" stroke-width="${sw*1.3}"/>`;
+    const dot = (x, y) => `<rect x="${x-sq/2}" y="${y-sq/2}" width="${sq}" height="${sq}" fill="${mark}"/>`;
+    const bus = (yy, into) => { const lo = Math.min(yc, ...yy), hi = Math.max(yc, ...yy);
+      const branches = yy.map(y => into ? `<path d="M0 ${y}H${mx}" stroke="${line}" stroke-width="${sw}"/>` : `<path d="M${mx} ${y}H${BW-1}" stroke="${line}" stroke-width="${sw}"/>${head(BW-1, y)}`).join("");
+      const trunk = into ? `<path d="M${mx} ${yc}H${BW-1}" stroke="${line}" stroke-width="${sw}"/>${head(BW-1, yc)}` : `<path d="M0 ${yc}H${mx}" stroke="${line}" stroke-width="${sw}"/>`;
+      return `<svg width="${BW}" height="${TT}" viewBox="0 0 ${BW} ${TT}" style="flex:none;display:block" aria-hidden="true"><path d="M${mx} ${lo}V${hi}" stroke="${line}" stroke-width="${sw}"/>${branches}${trunk}${yy.map(y => dot(mx, y)).join("")}</svg>`; };
+    const core = `<div style="flex:none;width:${CW}px;height:${CH}px;box-sizing:border-box;border:${1.5*k}px solid ${mark};border-radius:6px;background:${dark ? "rgba(145,163,137,.12)" : "#eef1ea"};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${10*k}px">${IM(p+".img", !dark && (!it.img || it.img.id === "deck/ems-mf") ? {id:"icons/layered-frame"} : it.img, `position:relative;width:${60*k}px;height:${60*k}px;background:none`, {fit:"contain"})}${T(p+".core", it.core, "", `font:500 ${13*k}px/1.2 Mono,monospace;text-transform:uppercase;letter-spacing:.06em;color:${dark ? "#a9b9a2" : "#5b6f53"};text-align:center`)}</div>`;
+    return wrap(`<div style="display:flex;align-items:center;height:${TT}px">${col(p+".inputs", ins, DEF_IN)}${bus(ys(ins.length), true)}${core}${bus(ys(outs.length), false)}${col(p+".outputs", outs, DEF_OUT)}</div>`);
   }
   if(it.t === "logos") return wrap(lockup(k, onBand === "ink", center));
   if(it.t === "contact"){
@@ -455,16 +470,17 @@ function freeRender(d, v){
       return `<div class="fc" data-c="${base}" style="${cs}">` + items.map((it, I) => fblock(it, `${base}.items.${I}`, k, onBand, center, row.fill)).join("") + `</div>`;
     }).join("") + `</div>`;
   };
-  const gapIn = 24*k, gapOut = 30*k;
+  const gapIn = 24*k, gapOut = 26*k; // rows on the page itself sit at the same spacing as rows inside a band; a band edge gets a little more
   const body = runs.map((run, i) => {
     const inner = run.rows.map(R => rowHTML(R, run.band)).join("");
+    const mt = i === 0 ? 0 : run.band === "none" && runs[i-1].band === "none" ? gapIn : gapOut;
     const grow = run.rows.some(R => rows[R].fill) ? "flex:1 1 auto;" : "flex:none;";
-    if(run.band === "none") return `<div class="frun" style="display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
+    if(run.band === "none") return `<div class="frun" style="margin-top:${mt}px;display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
     const first = i === 0, last = i === runs.length - 1;
-    return `<div class="frun band g-${run.band}" style="background:var(--bg);color:var(--tx);margin:0 ${-pad}px;padding:${(first ? 52 : 40)*k}px ${pad}px ${(last ? 46 : 40)*k}px;display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
+    return `<div class="frun band g-${run.band}" style="background:var(--bg);color:var(--tx);margin:${mt}px ${-pad}px 0;padding:${(first ? 48 : 40)*k}px ${pad}px ${(last ? 46 : 40)*k}px;display:flex;flex-direction:column;gap:${gapIn}px;${grow}">${inner}</div>`;
   }).join("");
   const t0 = runs.length && runs[0].band !== "none" ? 0 : pad, b0 = runs.length && runs[runs.length-1].band !== "none" ? 0 : pad;
-  return `<div class="a col zone" style="left:${pad}px;right:${pad}px;top:${t0}px;bottom:${v === "landscape" && b0 ? 92 : b0}px;gap:${gapOut}px">${body}</div>` + (v === "landscape" ? `<div class="a num" style="right:${pad}px;top:${D.h - 86}px;color:var(--mu)">${CTX.pageNo}</div>` : "");
+  return `<div class="a col zone" style="left:${pad}px;right:${pad}px;top:${t0}px;bottom:${v === "landscape" && b0 ? 92 : b0}px;gap:0">${body}</div>` + (v === "landscape" ? `<div class="a num" style="right:${pad}px;top:${D.h - 86}px;color:var(--mu)">${CTX.pageNo}</div>` : "");
 }
 function freePresets(c){
   const B = (t, o) => Object.assign(FNEW[t](), o || {}), cell = (items, box) => ({items, box:!!box}), row = (cols, cells, o) => Object.assign({cols, cells}, o || {});

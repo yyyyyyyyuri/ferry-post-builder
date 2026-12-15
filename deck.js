@@ -837,6 +837,16 @@ function addText(slide, pr, text, r, cs){
   slide.addText(text, {x:(x-pr.left)*PX, y:(r.top-pr.top)*PX, w:(r.width+pad)*PX, h:Math.max(r.height, lh)*PX, margin:0, valign:"top", align:al, wrap:!oneLine, fit:"none",
     fontFace:FACE(cs.fontFamily, cs.fontWeight), fontSize:Math.round(fsz*PT*10)/10, color:col.hex, transparency:Math.round((1-col.a)*100), lineSpacing:Math.round(lh*PT*10)/10, charSpacing:ls ? Math.round(ls*PT*100)/100 : 0, paraSpaceAfter:0, lang:"en-GB"});
 }
+// how see-through an element is once its own and its parents' opacity are counted
+function opac(el){ let o = 1; for(let n = el; n && n.classList && !n.classList.contains("pg"); n = n.parentElement) o *= +getComputedStyle(n).opacity; return o; }
+// the box the text itself sits in: inside the padding, and where flex or text-align put it
+function textRect(n, r, cs){
+  const rg = document.createRange(); rg.selectNodeContents(n); const tr = rg.getBoundingClientRect(); if(!tr.width || !tr.height) return r;
+  const lh = cs.lineHeight === "normal" ? parseFloat(cs.fontSize)*1.2 : parseFloat(cs.lineHeight);
+  if(tr.height < lh * 1.6) return {left:tr.left, top:tr.top, width:tr.width, height:tr.height, right:tr.right, bottom:tr.bottom};
+  const pl = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), prr = parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth);
+  return {left:r.left + pl, top:tr.top, width:r.width - pl - prr, height:tr.height, right:r.right - prr, bottom:tr.bottom};
+}
 async function slideFrom(pptx, pg){
   const slide = pptx.addSlide(), pr = pg.getBoundingClientRect(), bg = rgba(getComputedStyle(pg).backgroundColor);
   slide.background = {color: bg ? bg.hex : "F4F2EC"};
@@ -850,6 +860,9 @@ async function slideFrom(pptx, pg){
       if(n.tagName.toLowerCase() === "svg"){ try{ slide.addImage(Object.assign(box(r), {data: await svgPng(n, cs.color, r.width, r.height)})); }catch(e){} continue; }
       const bgc = rgba(cs.backgroundColor), grad = cs.backgroundImage && cs.backgroundImage !== "none";
       if(grad && !n.children.length){ try{ const url = await htmlToImage.toPng(n, {pixelRatio:1}); slide.addImage(Object.assign(box(r), {data:url})); }catch(e){} }
+      else if(bgc && bgc.a > 0 && (r.width < 3 || r.height < 3)){ // a hairline, like the divider between the Ferry and client logos: a thin rectangle drops out in some viewers, a line doesn't
+        const a = bgc.a * opac(n), tall = r.height >= r.width, b = box(r);
+        slide.addShape(pptx.ShapeType.line, {x: tall ? b.x + b.w/2 : b.x, y: tall ? b.y : b.y + b.h/2, w: tall ? 0 : b.w, h: tall ? b.h : 0, line:{color:bgc.hex, width:Math.max(.5, Math.min(r.width, r.height)*PT), transparency:Math.round((1-a)*100)}}); }
       else if(bgc && bgc.a > 0){
         const tf = cs.transform && cs.transform !== "none" ? cs.transform : null;
         if(tf){ const m = /matrix\(([^)]+)\)/.exec(tf), v = m ? m[1].split(",").map(parseFloat) : [1,0]; const ang = Math.round(Math.atan2(v[1], v[0]) * 180/Math.PI); const w = n.offsetWidth, h = n.offsetHeight, cx = (r.left+r.right)/2 - pr.left, cy = (r.top+r.bottom)/2 - pr.top;
@@ -858,7 +871,7 @@ async function slideFrom(pptx, pg){
       }
       { const bw = parseFloat(cs.borderTopWidth), bc = rgba(cs.borderTopColor); if(bw > 0 && cs.borderTopStyle !== "none" && bc && bc.a > 0) slide.addShape(pptx.ShapeType.rect, Object.assign(box(r), {fill:{type:"none"}, line:{color:bc.hex, width:Math.max(.5, bw*PT), transparency:Math.round((1-bc.a)*100)}})); }
       const own = [...n.childNodes].some(c => c.nodeType === 3 && c.textContent.trim());
-      if(own && !n.children.length){ addText(slide, pr, n.innerText.replace(/\n$/, ""), r, cs); continue; }
+      if(own && !n.children.length){ addText(slide, pr, n.innerText.replace(/\n$/, ""), textRect(n, r, cs), cs); continue; }
       if(own) [...n.childNodes].forEach(c => { if(c.nodeType !== 3 || !c.textContent.trim()) return; const rg = document.createRange(); rg.selectNodeContents(c); const rr = rg.getBoundingClientRect(); if(rr.width) addText(slide, pr, c.textContent.trim(), rr, cs); });
       if(n.children.length) await walk(n);
     }
